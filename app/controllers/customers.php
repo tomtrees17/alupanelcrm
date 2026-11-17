@@ -71,8 +71,13 @@ switch ($action) {
             flash(t('msg_no_export'), 'error');
             redirect('customers.index');
         }
+        // A salesperson exports only their own customers, like the list shows (owner 2026-11-17:
+        // the 导出 permission had let sales download everyone's customers with phone numbers).
+        $own = sees_only_own();
+        $ex = $pdo->prepare('SELECT * FROM customers WHERE merged_into IS NULL' . ($own ? ' AND owner = ?' : '') . ' ORDER BY id DESC');
+        $ex->execute($own ? [own_name()] : []);
         $rows = [];
-        foreach ($pdo->query('SELECT * FROM customers WHERE merged_into IS NULL ORDER BY id DESC') as $c) {
+        foreach ($ex as $c) {
             $rows[] = [
                 $c['name'], $c['company'], $c['phone'], $c['email'], $c['city'],
                 $c['tag'], (float) $c['value'], $c['owner'], $c['last_contact'],
