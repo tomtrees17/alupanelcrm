@@ -436,6 +436,16 @@ chown -R www:www data
   - 权限：新视图权限 `ai_usage`（权限矩阵新列），默认只给 finance_manager，老板始终可见（用户 2026-10-22 定）。一次性迁移 `app_meta.perm_ai_usage_v1`，之后管理员的调整不会被覆盖；
   - 内容：今日 / 本月费用与上限；本月按任务列出调用次数（按状态拆开）、tokens、费用、平均耗时、采纳率、改动最多的字段；库存助手单独一栏（数据来自 ai_queries）；月份可切换。
 - **上线**：`git pull`，再打开一次网站，`ensureSchema()` 会建好两张表并授权，不需要改 `.env`。服务器 `config.local.php` 里的 `'ai' => ['driver' => 'claude']` 与新配置用 `array_replace_recursive` 合并，互不影响。
+## 6zs. 我的订单与欠款 SW-02（2026-11-27）
+
+**卡**：`docs/任务卡-销售订单与欠款.md`。工作台里给销售本人的只读页：订单到哪一步、客户还欠多少；替代在群里问 Nasya / 财务。权限同 SW-01（`Desk::can_open()` / `Desk::target()`），不加权限项、不改表、不写审计。
+
+- **类** `app/DeskSales.php`（与 `Desk` 分开）。「我的」：订单 = `orders.submitter`、客户 = `customers.owner`，`LOWER(TRIM())` 比 `Desk::names()`；单条访问 `can_order()` / `can_customer()`（经理全部）。
+- **订单进度** `desk.orders`（首页前 5 条）：status 为 draft / pending_sup / pending_mgr / pending_wh / rejected，加 `wh_date` 在 14 天内的 approved；`DeskSales::stage()` 给阶段与附带信息：草稿（录单人）、等客户确认（`co_sent_at`、已等天数）、等销售经理（最后一次 orders/submit 审计时间）、等仓库（`mgr_date`）、被退回（status rejected，或 draft 且有 `reject_by`；退回人、`reject_note` 原文）、已出库开票（`delivery_orders` 的 DO 号 / 提货日期 / 方式 / 司机 / 车牌，Invoice 号，是否付清）。**数据里没有送达 / 签收字段，只到「已出库」。**金额 `order_totals()`。详情 `desk.order`：明细行 + 该单 Invoice 应收 / 已收 / 未收 / 到期日，无成本毛利。
+- **欠款** `desk.receivables`：只算我的客户（经订单关联），未收 = `total − amount_paid > 0.5`、`voided_at IS NULL`，逾期 = `due_date < 今天`（无到期日 = 未到期）；顶部未收 / 逾期 / 7 天内到期，按客户分组。`desk.customer`：未收清 Invoice（状态标签、收款记录，冲销与 noncash 行标注），最近 5 张已付清（`paid_date` 或最后收款日）。与 `Desk::overdue()`、`SalesReview::overdue()`、财务 AR 同口径。
+- **催款提醒**：`config desk.reminders`（due_soon / overdue，占位符 {toko} {sales} {brand} {invoices} {total}，不写账号、罚息、停货），`desk.reminders_enabled`；`DeskSales::reminder()`：有逾期用 overdue 模板只列逾期票，否则 due_soon；`Desk::wa_link()` 只给 628 手机号，座机只有复制。销售自己发送。
+- **测试**：`tests/desk_orders_test.php`（第七节逐条，含旧订单页精确匹配与本卡 LOWER(TRIM) 的差异一例）。
+
 ## 6zr. 我的工作台 SW-01（2026-11-27）
 
 **卡**：`docs/任务卡-销售工作台.md`。给销售本人用：今天该跟谁、找新客户、拜访前简报；销售不多填任何东西，只看自己的，不排名。

@@ -244,6 +244,15 @@ $config = [
             'distributor' => 'Selamat pagi, saya {sales} dari {brand} (PT Alupanel Mulia Indonesia), pabrikan Aluminium Composite Panel dengan gudang di Jakarta. Kami sedang mencari mitra distributor. Boleh saya kirim katalog dan skema harga distributor untuk {toko}?',
             'other' => 'Selamat pagi, saya {sales} dari {brand} (PT Alupanel Mulia Indonesia), pabrikan Aluminium Composite Panel dengan stok siap di Jakarta. Boleh saya kirim katalog dan daftar harga untuk {toko}?',
         ],
+        // SW-02 催款提醒: copied / sent by the salesperson themself, never automatically.
+        // Facts only — no penalty, no stop of supply, no bank account (it is on the invoice).
+        // {toko} customer, {sales}, {brand}, {invoices} one line each "No · due · owed", {total}.
+        // To be checked by Ridwan and finance before go-live. Off → the buttons disappear.
+        'reminders_enabled' => true,
+        'reminders' => [
+            'due_soon' => "Selamat pagi, {toko}. Saya {sales} dari {brand}. Sekadar mengingatkan, berikut invoice yang akan jatuh tempo:\n{invoices}\nTotal: {total}\nMohon konfirmasinya jika sudah dijadwalkan. Terima kasih.",
+            'overdue'  => "Selamat pagi, {toko}. Saya {sales} dari {brand}. Mohon izin mengingatkan invoice berikut yang sudah melewati jatuh tempo:\n{invoices}\nTotal: {total}\nJika sudah dibayar, mohon kirim bukti transfernya supaya kami cek. Terima kasih.",
+        ],
     ],
 ];
 

@@ -20,7 +20,8 @@ $outcome = fn(?string $o) => e(Visits::OUTCOMES[(string) $o] ?? '—');
         <?= $row('desk_f_12m', sprintf(t('desk_f_orders_amount'), (int) $facts['orders_12m'], idr($facts['amount_12m']))) ?>
         <?= $row('desk_f_specs', $facts['top_specs'] ? e($facts['top_specs']) : '—') ?>
         <?= $row('desk_f_followup', $facts['last_followup'] ? $dmy($facts['last_followup']['date']) . ' · ' . e($facts['last_followup']['note']) : '—') ?>
-        <?= $row('desk_f_overdue', $facts['overdue'] ? '<strong>' . idr($facts['overdue']['amount']) . '</strong> · ' . sprintf(t('desk_invoices'), (int) $facts['overdue']['invoices'], $dmy($facts['overdue']['first_due'])) : '—') ?>
+        <?= $row('desk_f_overdue', $facts['overdue'] ? '<strong>' . idr($facts['overdue']['amount']) . '</strong> · ' . sprintf(t('desk_invoices'), (int) $facts['overdue']['invoices'], $dmy($facts['overdue']['first_due']))
+            . ' · <a href="' . url('desk.customer', ['id' => (int) $facts['id']]) . '">' . t('desk_recv_detail') . ' →</a>' : '—') ?>
     <?php else: ?>
         <?= $row('desk_f_category', e(trim(($facts['category'] ?? '') . ' ' . ($facts['store_type'] ? '· ' . $facts['store_type'] : ''))) ?: '—') ?>
         <?= $row('desk_f_region', e((string) ($facts['region'] ?? '—'))) ?>

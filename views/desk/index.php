@@ -1,6 +1,6 @@
 <?php
 /** @var ?array $emp */ /** @var array $people */ /** @var bool $readOnly */ /** @var array $sum */ /** @var array $lists */
-/** @var array $mine */ /** @var ?string $route */ /** @var int $claimed */ /** @var int $cap */
+/** @var array $orders */ /** @var array $mine */ /** @var ?string $route */ /** @var int $claimed */ /** @var int $cap */
 $dmy = fn($d) => $d ? Hr::dmy(substr((string) $d, 0, 10)) : '—';
 $brief = fn(string $kind, int $id) => url('desk.brief', ['kind' => $kind, 'id' => $id]);
 $self = url('desk.index', $emp && !empty($readOnly) ? ['emp' => (int) $emp['id']] : []);
@@ -39,7 +39,8 @@ $cards = [
 <div class="desk-grid">
 <?php foreach ($cards as $key => [$title, $hint]): $l = $lists[$key]; ?>
     <section class="card desk-list desk-<?= $key ?>">
-        <div class="card-header"><span class="card-title"><?= t($title) ?> <span class="muted">· <?= (int) $l['count'] ?></span></span></div>
+        <div class="card-header"><span class="card-title"><?= t($title) ?> <span class="muted">· <?= (int) $l['count'] ?></span></span>
+            <?php if ($key === 'overdue'): ?><a class="small" href="<?= url('desk.receivables', !empty($readOnly) ? ['emp' => (int) $emp['id']] : []) ?>"><?= t('desk_all') ?> →</a><?php endif; ?></div>
         <div class="card-body">
             <p class="muted small"><?= t($hint) ?></p>
             <?php if (!$l['rows']): ?><p class="muted"><?= t('desk_none') ?></p><?php endif; ?>
@@ -62,6 +63,21 @@ $cards = [
     </section>
 <?php endforeach; ?>
 </div>
+
+<?php $stageLine = include __DIR__ . '/_stage.php'; ?>
+<section class="card desk-my-orders">
+    <div class="card-header"><span class="card-title"><?= t('desk_orders') ?> <span class="muted">· <?= (int) $orders['count'] ?></span></span>
+        <a class="small" href="<?= url('desk.orders', !empty($readOnly) ? ['emp' => (int) $emp['id']] : []) ?>"><?= t('desk_all') ?> →</a></div>
+    <div class="card-body">
+        <?php if (!$orders['rows']): ?><p class="muted"><?= t('desk_none') ?></p><?php endif; ?>
+        <ul class="desk-rows">
+        <?php foreach ($orders['rows'] as $r): ?>
+            <li><a href="<?= url('desk.order', ['id' => $r['id']]) ?>"><strong><?= e($r['no']) ?></strong> · <?= e($r['customer']) ?></a> <span class="small nowrap"><?= idr($r['total']) ?></span>
+                <div><?= $stageLine($r['stage']) ?></div></li>
+        <?php endforeach; ?>
+        </ul>
+    </div>
+</section>
 
 <section class="card desk-mine">
     <div class="card-header">

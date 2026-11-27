@@ -53,6 +53,7 @@ switch ($action) {
             'pageTitle' => t('desk_title'), 'pageSub' => '', 'emp' => $emp, 'readOnly' => $readOnly,
             'people' => Visits::sees_all() ? Desk::people($pdo) : [],
             'sum' => Desk::summary($pdo, $eid, $names, $today), 'lists' => Desk::lists($pdo, $config, $eid, $names, $today),
+            'orders' => DeskSales::orders($pdo, $names, $today, 5),
             'mine' => $mine, 'route' => Desk::route_url($mine), 'claimed' => Desk::claimed_count($pdo, $eid), 'cap' => Desk::claim_cap($config),
         ]);
         break;
@@ -88,6 +89,60 @@ switch ($action) {
             flash(t('desk_msg_released'));
         }
         $back();
+        break;
+
+    // ── SW-02 我的订单与欠款 (read-only) ──
+    case 'orders':
+    case 'receivables':
+        $t = Desk::target($pdo, (int) input('emp', 0));
+        if ($t === null) {
+            redirect('desk.index');
+        }
+        [$emp, $readOnly] = $t;
+        $names = Desk::names($pdo, (int) $emp['id']);
+        if ($action === 'orders') {
+            view('desk.orders', ['pageTitle' => t('desk_orders'), 'pageSub' => '', 'emp' => $emp, 'readOnly' => $readOnly,
+                'list' => DeskSales::orders($pdo, $names, $today)]);
+        } else {
+            view('desk.receivables', ['pageTitle' => t('desk_recv'), 'pageSub' => '', 'emp' => $emp, 'readOnly' => $readOnly,
+                'recv' => DeskSales::receivables($pdo, $names, $today)]);
+        }
+        break;
+
+    case 'order':
+        $id = (int) input('id', 0);
+        if (!DeskSales::can_order($pdo, $id, $self)) {
+            $deny();
+        }
+        $o = DeskSales::order($pdo, $id);
+        if ($o === null) {
+            http_response_code(404);
+            view('errors.404', [], false);
+            exit;
+        }
+        view('desk.order', ['pageTitle' => t('desk_order'), 'pageSub' => $o['no'], 'o' => $o]);
+        break;
+
+    case 'customer':
+        $id = (int) input('id', 0);
+        if (!DeskSales::can_customer($pdo, $id, $self)) {
+            $deny();
+        }
+        $d = DeskSales::customer($pdo, $id, $today);
+        if ($d === null) {
+            http_response_code(404);
+            view('errors.404', [], false);
+            exit;
+        }
+        // The reminder is signed by the customer's own salesperson (whose desk this is).
+        $ownerEmp = null;
+        $oe = $pdo->prepare("SELECT e.* FROM users u JOIN employees e ON e.id = u.employee_id WHERE LOWER(TRIM(u.name)) = LOWER(TRIM(?)) LIMIT 1");
+        $oe->execute([(string) $d['customer']['owner']]);
+        $ownerEmp = $oe->fetch(PDO::FETCH_ASSOC) ?: $self;
+        $sales = $ownerEmp ? Desk::display_name($pdo, $ownerEmp) : mb_convert_case(trim((string) $d['customer']['owner']), MB_CASE_TITLE);
+        $text = DeskSales::reminder($config, $d, $sales, $today);
+        view('desk.customer', ['pageTitle' => t('desk_recv_customer'), 'pageSub' => (string) $d['customer']['name'], 'd' => $d,
+            'reminder' => $text, 'wa' => $text !== null ? Desk::wa_link($d['customer']['phone'], $text) : null]);
         break;
 
     // 拜访前简报: facts by rule, suggestion by AI on request (POST = generate).

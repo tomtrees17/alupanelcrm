@@ -600,3 +600,12 @@ th.center, td.center { text-align: center; }
     .desk-grid { grid-template-columns: 1fr; }
     .desk-actions .btn { padding: 8px 12px; }
 }
+
+/* SW-02 我的订单与欠款 */
+.desk-order-list > li.card, .desk-recv-list > li.card { padding: 0; border-bottom: 0; margin-bottom: 10px; }
+.desk-order-head { display: block; margin-bottom: 4px; color: inherit; }
+.desk-reason { display: block; margin-top: 2px; color: var(--text); white-space: pre-line; }
+.desk-amt { font-size: 18px; }
+.desk-paid summary { cursor: pointer; list-style: none; }
+.desk-inv .card-header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.desk-payments { margin-top: 8px; }
