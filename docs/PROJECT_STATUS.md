@@ -436,6 +436,17 @@ chown -R www:www data
   - 权限：新视图权限 `ai_usage`（权限矩阵新列），默认只给 finance_manager，老板始终可见（用户 2026-10-22 定）。一次性迁移 `app_meta.perm_ai_usage_v1`，之后管理员的调整不会被覆盖；
   - 内容：今日 / 本月费用与上限；本月按任务列出调用次数（按状态拆开）、tokens、费用、平均耗时、采纳率、改动最多的字段；库存助手单独一栏（数据来自 ai_queries）；月份可切换。
 - **上线**：`git pull`，再打开一次网站，`ensureSchema()` 会建好两张表并授权，不需要改 `.env`。服务器 `config.local.php` 里的 `'ai' => ['driver' => 'claude']` 与新配置用 `array_replace_recursive` 合并，互不影响。
+## 6zt. 老板提醒 MG-01（2026-11-27）
+
+**卡**：`docs/任务卡-老板提醒.md`。把该知道的异常做成老板专属待办，放进现有待办中心；规则计算、不调 AI、不推送、只给老板。
+
+- `app/BossAlerts.php`：每类一个方法返回 `[ref => 数据]`，`hits()` 汇总，`sync()` 统一新建与自动关闭，`title()` 显示时按 type + ref 取当前数据出一句话和链接；工作日函数 `workdays_between()`（Friday → Monday = 1）/ `last_workdays()`。
+- 类型（`Hr::BOSS_TODO_TYPES`，employee_id NULL，只有管理员看得到 / 能处理）与 ref：`order_stuck`（`订单id:状态`）、`co_unconfirmed`（`订单id`）、`overdue_big`（`客户id:最早到期日`）、`stock_low`（固定 `low`）、`bank_stale`（`账户id:最后导入日`，从未导入为 `id:none`）、`no_report`（`员工id:空档起始日`）、`visit_import_stale`（最后导入日）。
+- 门槛 `config alerts`：workdays [1..5]、order_stuck_days 1、co_wait_days 3、overdue_amount 20.000.000、overdue_days 30、bank_stale_days 3、no_report_days 2。
+- no_report：检查最近 N 个工作日（截至昨天）；群聊覆盖日 = 已导入拜访中最新消息日期，不覆盖检查日期时只出 `visit_import_stale`；排除离职、入职不满 N 个工作日；无请假数据。
+- 生成与消失：`tools/boss_alerts.php`（nightly 步骤，`--date`）。新命中 → open（due 当天）；条件解除 → done / system；老板手工处理过的 ref 不再重建；系统关的条件再现会新建（stock_low 因 ref 固定，手工处理后不再出现）。
+- **测试**：`tests/boss_alerts_test.php`（第四节逐条）。
+
 ## 6zs. 我的订单与欠款 SW-02（2026-11-27）
 
 **卡**：`docs/任务卡-销售订单与欠款.md`。工作台里给销售本人的只读页：订单到哪一步、客户还欠多少；替代在群里问 Nasya / 财务。权限同 SW-01（`Desk::can_open()` / `Desk::target()`），不加权限项、不改表、不写审计。

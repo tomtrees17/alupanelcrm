@@ -228,6 +228,18 @@ $config = [
 
     'db_path'  => __DIR__ . '/data/crm.sqlite',
 
+    // MG-01 老板提醒 (docs/任务卡-老板提醒.md): boss-only todos, rules only.
+    // workdays: ISO weekday numbers (1 = Monday … 7 = Sunday); add 6 if Saturday is a working day.
+    'alerts' => [
+        'workdays'         => [1, 2, 3, 4, 5],
+        'order_stuck_days' => 1,          // waiting on the sales manager / warehouse more than N working days
+        'co_wait_days'     => 3,          // CO sent, customer not confirmed for more than N days
+        'overdue_amount'   => 20000000,   // a customer's overdue sum at or above this (Rp) …
+        'overdue_days'     => 30,         // … or its oldest overdue invoice at least N days late
+        'bank_stale_days'  => 3,          // no statement import for more than N working days
+        'no_report_days'   => 2,          // a field salesperson with no visit on the last N working days
+    ],
+
     // SW-01 我的工作台 (docs/任务卡-销售工作台.md). Claim rules are the card's defaults
     // (owner may change): at most claim_cap self-claimed prospects at once; one with no
     // visit by its claimer for claim_days goes back to the pool overnight.

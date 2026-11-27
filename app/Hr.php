@@ -36,7 +36,9 @@ final class Hr
      * Platform todos for the boss alone, not tied to an employee (FA-AI-00: the
      * AI budget was used up). HR never sees them; the boss may mark them done.
      */
-    public const BOSS_TODO_TYPES = ['ai_budget', 'sales_review'];
+    public const BOSS_TODO_TYPES = ['ai_budget', 'sales_review',
+        // MG-01 老板提醒 (app/BossAlerts.php)
+        'order_stuck', 'co_unconfirmed', 'overdue_big', 'stock_low', 'bank_stale', 'no_report', 'visit_import_stale'];
 
     /** Fields HR fills on the basic-info form (no effective date needed). */
     public const BASIC_FIELDS = [

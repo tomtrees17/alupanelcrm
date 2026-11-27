@@ -20,6 +20,7 @@ $steps = [
     'insights' => __DIR__ . '/compute_insights.php',
     'sales_review' => __DIR__ . '/sales_review.php',   // HR-07: last week's review, once (Monday night)
     'desk_release' => __DIR__ . '/desk_release.php',   // SW-01: stale self-claimed prospects back to the pool
+    'boss_alerts'  => __DIR__ . '/boss_alerts.php',    // MG-01: boss-only todos raised / closed by rule
 ];
 
 $rc = 0;

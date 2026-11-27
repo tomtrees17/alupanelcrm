@@ -53,6 +53,7 @@ require __DIR__ . '/CustomerMerge.php';
 require_once __DIR__ . '/OrderFiles.php';
 require_once __DIR__ . '/Desk.php';
 require_once __DIR__ . '/DeskSales.php';
+require_once __DIR__ . '/BossAlerts.php';
 require __DIR__ . '/SalesHistory.php';
 require __DIR__ . '/CoNumbers.php';
 require __DIR__ . '/OrderParse.php';
