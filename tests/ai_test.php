@@ -178,7 +178,7 @@ $req = Ai::build_request(['model' => 'claude-opus-5-5'], $cat, $marker);
 ok('model from config', $req['model'] === 'claude-opus-5-5');
 ok('model defaults to Opus 5.5 when unset', Ai::build_request([], $cat, 'x')['model'] === 'claude-opus-5-5');
 $cfgModel = ((array) (@include __DIR__ . '/../config.php'))['ai']['model'] ?? 'claude-opus-5-5';
-ok('config.php ships Opus 5.5 for the inventory assistant', $cfgModel === 'claude-opus-5-5', (string) $cfgModel);
+ok('config.php ships Sonnet 5.5 for the inventory assistant (cost adjustment 2026-11-27)', $cfgModel === 'claude-sonnet-5-5', (string) $cfgModel);
 ok('config can override the model', Ai::build_request(['model' => 'claude-haiku-4-5'], $cat, 'x')['model'] === 'claude-haiku-4-5');
 
 // The cache breakpoint must sit on the catalogue, with the question after it —

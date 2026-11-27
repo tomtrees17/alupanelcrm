@@ -280,8 +280,9 @@ AiTask::$promptDir = null;
 ok('industry prompt is byte-identical to the pre-migration text', md5(Enrich::industry_prompt()) === 'f082ce1d937d33844959a8b088d6ab16');
 ok('industry prompt lives in prompts/industry_v1.txt', AiTask::prompt('industry') === [Enrich::industry_prompt(), 1]);
 $req = Enrich::ai_request($cfgFull, [['id' => 7, 'name' => 'Toko A']]);
-ok('industry request: same model / effort / cap / fallback as before', $req['model'] === 'claude-opus-5-5' && $req['output_config']['effort'] === 'low'
-    && $req['max_tokens'] === 4096 && $req['fallbacks'] === 'default' && array_keys($req) === ['model', 'max_tokens', 'system', 'messages', 'output_config', 'fallbacks']);
+// Cost adjustment 2026-11-27: industry runs on the cheap tier (Haiku 5.5), which has no server-side fallback.
+ok('industry request: cheap tier, same effort / cap, no fallback on Haiku', $req['model'] === 'claude-haiku-5-5' && $req['output_config']['effort'] === 'low'
+    && $req['max_tokens'] === 4096 && !isset($req['fallbacks']) && array_keys($req) === ['model', 'max_tokens', 'system', 'messages', 'output_config']);
 ok('legacy insights.industry_model still overrides', Enrich::ai_request(['insights' => ['industry_model' => 'claude-sonnet-5-5']] + $cfgFull, [['id' => 1]])['model'] === 'claude-sonnet-5-5');
 $keyed = $cfgFull;
 $keyed['ai']['key'] = 'sk-test';

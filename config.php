@@ -79,7 +79,7 @@ $config = [
     'ai' => [
         'driver'      => 'stub',
         'key'         => '',                 // Anthropic API key (console.anthropic.com)
-        'model'       => 'claude-opus-5-5',
+        'model'       => 'claude-sonnet-5-5',   // 库存助手 (Ai.php); cost adjustment 2026-11-27, was claude-opus-5-5
         'daily_limit' => 60,                 // inventory questions per user per day
         // Spending guards for EVERY AI call (enforced in app/Claude.php):
         'max_tokens'         => 4096,        // hard cap on output tokens per call
@@ -97,29 +97,32 @@ $config = [
         // Model tiers; each task picks a tier (or names a 'model'), never hard-coded.
         'tiers' => [
             'cheap'    => 'claude-haiku-5-5',
+            'mid'      => 'claude-sonnet-5-5',
             'standard' => 'claude-opus-5-5',
         ],
+        // Cost adjustment 2026-11-27: tiers per task chosen by cost; move a task back up
+        // if its adoption rate (AI 使用情况) drops.
         // Per task: tier|model, effort, max_tokens, optional prompt_version
         // (default: newest prompts/{task}_v{n}.txt), optional max_input_chars.
         'tasks' => [
-            'industry' => ['tier' => 'standard', 'effort' => 'low', 'max_tokens' => 4096],   // 客户行业推断 (Enrich)
+            'industry' => ['tier' => 'cheap', 'effort' => 'low', 'max_tokens' => 4096],   // 客户行业推断 (Enrich)
             'bank_match' => ['tier' => 'standard', 'effort' => 'medium', 'max_tokens' => 4096],   // 银行进账 ↔ 发票 (FA-AI-01)
-            'order_parse' => ['tier' => 'standard', 'effort' => 'low', 'max_tokens' => 4096, 'max_input_chars' => 60000],   // 粘贴识别下单消息 (OrderParse)
+            'order_parse' => ['tier' => 'mid', 'effort' => 'low', 'max_tokens' => 4096, 'max_input_chars' => 60000],   // 粘贴识别下单消息 (OrderParse)
             // HR-04 v3 拜访群聊 (VisitImport): free text, watermark photo, store matching, weekly digest
             'visit_parse'         => ['tier' => 'cheap', 'effort' => 'low', 'max_tokens' => 1024],
             'visit_photo_read'    => ['tier' => 'cheap', 'effort' => 'low', 'max_tokens' => 1024, 'max_input_chars' => 4000000],
             'visit_match'         => ['tier' => 'cheap', 'effort' => 'low', 'max_tokens' => 1024],
-            'visit_weekly_digest' => ['tier' => 'standard', 'effort' => 'low', 'max_tokens' => 2048],
+            'visit_weekly_digest' => ['tier' => 'mid', 'effort' => 'low', 'max_tokens' => 2048],
             // HR-07 销售周评 (SalesReview): team overview + two or three sentences per salesperson, once a week
-            'sales_review'        => ['tier' => 'standard', 'effort' => 'low', 'max_tokens' => 8192],
+            'sales_review'        => ['tier' => 'mid', 'effort' => 'low', 'max_tokens' => 8192],
             // SW-01 拜访前简报 (Desk): goal / bring / ask / caution for one store, on request
-            'visit_brief'         => ['tier' => 'standard', 'effort' => 'low', 'max_tokens' => 2048],
+            'visit_brief'         => ['tier' => 'cheap', 'effort' => 'low', 'max_tokens' => 2048],
         ],
         // USD per million tokens (Anthropic list price, checked 2026-10). A model not
         // listed is priced as 'default' — the dearest tier, so the caps never under-count.
         'prices' => [
             'claude-opus-5-5'   => ['in' => 4.00, 'out' => 20.00, 'cache_read' => 0.20, 'cache_write' => 5.00],
-            'claude-sonnet-5-5' => ['in' => 2.00, 'out' => 10.00, 'cache_read' => 0.20, 'cache_write' => 2.50],
+            'claude-sonnet-5-5' => ['in' => 2.00, 'out' => 10.00, 'cache_read' => 0.10, 'cache_write' => 2.50],
             'claude-haiku-5-5'  => ['in' => 0.10, 'out' => 0.50, 'cache_read' => 0.01, 'cache_write' => 0.125],
             'default'           => ['in' => 10.00, 'out' => 50.00, 'cache_read' => 1.00, 'cache_write' => 12.50],
         ],
