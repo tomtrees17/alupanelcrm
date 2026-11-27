@@ -19,6 +19,7 @@ $steps = [
     'enrich'   => __DIR__ . '/enrich_customers.php',
     'insights' => __DIR__ . '/compute_insights.php',
     'sales_review' => __DIR__ . '/sales_review.php',   // HR-07: last week's review, once (Monday night)
+    'desk_release' => __DIR__ . '/desk_release.php',   // SW-01: stale self-claimed prospects back to the pool
 ];
 
 $rc = 0;

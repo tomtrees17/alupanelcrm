@@ -369,7 +369,8 @@ switch ($action) {
             exit;
         }
         $st = $pdo->prepare('SELECT p.id, p.name, p.assigned_to, e.full_name FROM prospects p LEFT JOIN employees e ON e.id = p.assigned_to WHERE p.id = ?');
-        $upd = $pdo->prepare('UPDATE prospects SET assigned_to = ?, assigned_at = ?, assigned_by = ? WHERE id = ?');
+        // A manager's assignment is not a self-claim (SW-01): claimed = 0, never auto-released.
+        $upd = $pdo->prepare('UPDATE prospects SET assigned_to = ?, assigned_at = ?, assigned_by = ?, claimed = 0 WHERE id = ?');
         $n = 0;
         foreach ($ids as $pid) {
             $st->execute([$pid]);

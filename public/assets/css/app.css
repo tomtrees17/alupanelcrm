@@ -582,3 +582,21 @@ th.center, td.center { text-align: center; }
 .oa-shots figure { margin: 0; width: 140px; }
 .oa-shots img { width: 140px; height: 180px; object-fit: cover; object-position: top; border: 1px solid var(--border); border-radius: 6px; background: #fff; display: block; }
 .oa-shots figcaption { margin-top: 4px; }
+
+/* SW-01 我的工作台 (phone first) */
+.desk-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.desk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.desk-grid .card { margin-bottom: 0; }
+.desk-rows { list-style: none; margin: 0; padding: 0; }
+.desk-rows > li { padding: 8px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+.desk-rows > li:last-child { border-bottom: 0; }
+.desk-pool > li.card { padding: 0; border-bottom: 0; margin-bottom: 10px; }
+.desk-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.desk-actions form { display: inline; }
+.desk-sub { font-size: 14px; margin: 14px 0 6px; }
+@media (max-width: 640px) {
+    .desk-stats { grid-template-columns: 1fr 1fr; }
+    .desk-stats > :last-child:nth-child(odd) { grid-column: span 2; }
+    .desk-grid { grid-template-columns: 1fr; }
+    .desk-actions .btn { padding: 8px 12px; }
+}

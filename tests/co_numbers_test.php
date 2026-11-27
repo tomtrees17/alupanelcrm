@@ -41,7 +41,8 @@ ok('a newer export adds only the new number', $rep['added'] === 1 && CoNumbers::
 // ── 3) Taking a form number on a draft; linking an old order ────────────────
 $avail = CoNumbers::available($pdo, 365);
 ok('available = unlinked numbers, newest first', count($avail) === 4 && $avail[0]['co_no'] === '1378/AMI-CO/10/26');
-ok('old numbers fall outside the window', count(CoNumbers::available($pdo, 30)) === 3);
+$window = (int) ((time() - strtotime('2026-10-22')) / 86400) + 30;   // the October numbers stay inside whatever today is; February never
+ok('old numbers fall outside the window', count(CoNumbers::available($pdo, $window)) === 3);
 
 $pdo->exec("INSERT INTO orders (order_no, co_no, customer_name, submitter, status) VALUES ('1379/AMI-CO/10/26', '1379/AMI-CO/10/26', 'New Co', 'Ridwan', 'draft')");
 $draftId = (int) $pdo->lastInsertId();

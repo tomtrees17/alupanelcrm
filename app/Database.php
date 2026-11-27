@@ -472,6 +472,15 @@ final class Database
         if (!in_array('customer_matched', array_column($pdo->query('PRAGMA table_info(orders)')->fetchAll(), 'name'), true)) {
             $pdo->exec('ALTER TABLE orders ADD COLUMN customer_matched TEXT');
         }
+        // SW-01 我的工作台: self-claimed prospects, cached visit briefs
+        if (!in_array('claimed', array_column($pdo->query('PRAGMA table_info(prospects)')->fetchAll(), 'name'), true)) {
+            $pdo->exec('ALTER TABLE prospects ADD COLUMN claimed INTEGER NOT NULL DEFAULT 0');
+        }
+        $pdo->exec("CREATE TABLE IF NOT EXISTS visit_briefs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ref_id INTEGER NOT NULL, employee_id INTEGER, lang TEXT NOT NULL,
+            facts_hash TEXT NOT NULL, data_json TEXT NOT NULL, ai_call_id INTEGER, created_by TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))");
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_visit_briefs_ref ON visit_briefs(kind, ref_id, lang, facts_hash)');
         // CO-02 客户确认截图
         if (!class_exists('OrderFiles')) {
             require_once __DIR__ . '/OrderFiles.php';

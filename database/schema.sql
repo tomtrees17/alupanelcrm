@@ -605,6 +605,7 @@ CREATE TABLE prospects (
     source        TEXT,                          -- import file | visit (a new store met on a visit)
     source_key    TEXT UNIQUE,                   -- sha1(name | lat,lng): re-imports update, never duplicate
     merged_into   INTEGER REFERENCES prospects(id),  -- the same store listed twice: kept, hidden, visits moved to that row
+    claimed       INTEGER NOT NULL DEFAULT 0,    -- SW-01: the salesperson took it themself (「我来跟」); a manager's assignment = 0
     created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     updated_by TEXT, updated_at TEXT
 );
@@ -896,3 +897,17 @@ CREATE TABLE order_attachments (
     size INTEGER NOT NULL, uploaded_by TEXT NOT NULL, uploaded_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     removed_by TEXT, removed_at TEXT);
 CREATE INDEX idx_order_attach ON order_attachments(order_id);
+
+-- SW-01 拜访前简报: facts by rule + the AI suggestion, reused while the facts are unchanged.
+CREATE TABLE visit_briefs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,                -- customer | prospect
+    ref_id INTEGER NOT NULL,
+    employee_id INTEGER,               -- whose desk it was opened from
+    lang TEXT NOT NULL,                -- zh | id
+    facts_hash TEXT NOT NULL,          -- sha1 of the facts JSON sent to the model
+    data_json TEXT NOT NULL,           -- {focus, bring[], ask[], caution}
+    ai_call_id INTEGER,
+    created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX idx_visit_briefs_ref ON visit_briefs(kind, ref_id, lang, facts_hash);

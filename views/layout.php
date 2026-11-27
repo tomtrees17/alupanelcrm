@@ -69,6 +69,7 @@ $sub   = $pageSub ?? (I18N[$lang]['sub_' . $module] ?? '');
         <nav class="nav">
             <div class="nav-label"><?= t('nav_main') ?></div>
             <a class="nav-item<?= $active('dashboard') ?>" href="<?= url('dashboard.index') ?>"><span class="nav-icon">⬡</span> <?= t('nav_dashboard') ?></a>
+            <?php if (Desk::can_open($GLOBALS['pdo'])): ?><a class="nav-item<?= $active('desk') ?>" href="<?= url('desk.index') ?>"><span class="nav-icon">☷</span> <?= t('nav_desk') ?></a><?php endif; ?>
             <?php if ($custTabs): ?><a class="nav-item<?= $custTab !== null ? ' active' : '' ?>" href="<?= url((string) customer_home_route($custTabs)) ?>"><span class="nav-icon">◎</span> <?= t('nav_customer_group') ?></a><?php endif; ?>
             <?php if (can_access('hr')): ?><a class="nav-item<?= $active('hr') ?>" href="<?= url('hr.index') ?>"><span class="nav-icon">☺</span> <?= t('nav_hr') ?></a><?php endif; ?>
             <?php if (can_access('pipeline')): ?><a class="nav-item<?= $active('pipeline') ?>" href="<?= url('pipeline.index') ?>"><span class="nav-icon">⟋</span> <?= t('nav_pipeline') ?></a><?php endif; ?>

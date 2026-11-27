@@ -112,6 +112,8 @@ $config = [
             'visit_weekly_digest' => ['tier' => 'standard', 'effort' => 'low', 'max_tokens' => 2048],
             // HR-07 销售周评 (SalesReview): team overview + two or three sentences per salesperson, once a week
             'sales_review'        => ['tier' => 'standard', 'effort' => 'low', 'max_tokens' => 8192],
+            // SW-01 拜访前简报 (Desk): goal / bring / ask / caution for one store, on request
+            'visit_brief'         => ['tier' => 'standard', 'effort' => 'low', 'max_tokens' => 2048],
         ],
         // USD per million tokens (Anthropic list price, checked 2026-10). A model not
         // listed is priced as 'default' — the dearest tier, so the caps never under-count.
@@ -222,6 +224,24 @@ $config = [
     ],
 
     'db_path'  => __DIR__ . '/data/crm.sqlite',
+
+    // SW-01 我的工作台 (docs/任务卡-销售工作台.md). Claim rules are the card's defaults
+    // (owner may change): at most claim_cap self-claimed prospects at once; one with no
+    // visit by its claimer for claim_days goes back to the pool overnight.
+    // Openers: one Indonesian template per store kind — {toko} store, {sales} salesperson,
+    // {brand} ALUSIGNPANEL. To be checked by Ridwan before go-live.
+    'desk' => [
+        'claim_cap'  => 30,
+        'claim_days' => 30,
+        'openers' => [
+            'shop' => 'Selamat pagi, saya {sales} dari {brand} (PT Alupanel Mulia Indonesia), pabrikan Aluminium Composite Panel. Kami punya stok ACP siap di gudang Jakarta, lengkap warna solid, kayu, marmer dan brush. Kalau {toko} juga menjual ACP, boleh saya kirim katalog dan daftar harga untuk toko?',
+            'signage' => 'Selamat pagi, saya {sales} dari {brand} (PT Alupanel Mulia Indonesia), pabrikan Aluminium Composite Panel. Untuk pekerjaan signage dan reklame kami punya ACP 3 mm stok siap di Jakarta, banyak pilihan warna. Boleh saya kirim katalog dan harga untuk {toko}? Sample juga bisa saya antar.',
+            'contractor' => 'Selamat pagi, saya {sales} dari {brand} (PT Alupanel Mulia Indonesia), pabrikan Aluminium Composite Panel. Kami supply ACP 3 mm dan 4 mm untuk fasad dan interior, termasuk PVDF untuk eksterior. Kalau {toko} sedang ada proyek yang pakai ACP, boleh saya kirim katalog dan penawaran?',
+            'interior' => 'Selamat pagi, saya {sales} dari {brand} (PT Alupanel Mulia Indonesia), pabrikan Aluminium Composite Panel. Kami punya ACP motif kayu, marmer dan warna solid yang banyak dipakai untuk interior dan kitchen set. Boleh saya kirim katalog untuk {toko}? Sample bisa saya antar.',
+            'distributor' => 'Selamat pagi, saya {sales} dari {brand} (PT Alupanel Mulia Indonesia), pabrikan Aluminium Composite Panel dengan gudang di Jakarta. Kami sedang mencari mitra distributor. Boleh saya kirim katalog dan skema harga distributor untuk {toko}?',
+            'other' => 'Selamat pagi, saya {sales} dari {brand} (PT Alupanel Mulia Indonesia), pabrikan Aluminium Composite Panel dengan stok siap di Jakarta. Boleh saya kirim katalog dan daftar harga untuk {toko}?',
+        ],
+    ],
 ];
 
 // .env: KEY=VALUE lines. Real environment variables work too.
