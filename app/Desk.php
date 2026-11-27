@@ -17,7 +17,10 @@ final class Desk
 {
     public const LIST_MAX = 8;
     public const ROUTE_MAX = 9;
-    /** Store kinds for the opener templates, matched in this order on category + store type (lower case). */
+    /**
+     * Store kinds for the opener templates, matched in this order on category + store type.
+     * A keyword matches at the start of a word (SW-01b: "sign" is signage, "design" is not).
+     */
     public const KINDS = [
         'signage' => ['advert', 'reklame', 'sign', 'neon', 'billboard', 'digital print', 'percetakan'],
         'distributor' => ['distribut', 'supplier', 'grosir', 'agen'],
@@ -291,10 +294,11 @@ final class Desk
 
     public static function store_kind(?string $category, ?string $storeType): string
     {
-        $text = mb_strtolower(trim((string) $category . ' ' . (string) $storeType));
+        $text = trim((string) $category . ' ' . (string) $storeType);
         foreach (self::KINDS as $kind => $words) {
             foreach ($words as $w) {
-                if ($text !== '' && str_contains($text, $w)) {
+                // From the start of a word, any ending: no letter or digit right before it.
+                if ($text !== '' && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($w, '/') . '/iu', $text) === 1) {
                     return $kind;
                 }
             }
@@ -473,9 +477,29 @@ final class Desk
         ]];
     }
 
+    /**
+     * The facts the cache key is computed from (SW-01b). Fields that drift on their own
+     * without the situation changing are left out: a customer's days since the last
+     * purchase (kept only as "past the usual interval or not", so the brief is redone
+     * once, the day the interval is passed) and, for a prospect, how many similar
+     * customers bought (their top specifications stay). Page and model get the full facts.
+     */
+    public static function hash_facts(array $facts): array
+    {
+        if (($facts['kind'] ?? '') === 'customer') {
+            $days = $facts['days_since_purchase'] ?? null;
+            $usual = $facts['usual_interval_days'] ?? null;
+            unset($facts['days_since_purchase']);
+            $facts['past_interval'] = $days !== null && $usual !== null && $days > $usual;
+        } elseif (isset($facts['similar']) && is_array($facts['similar'])) {
+            unset($facts['similar']['customers']);
+        }
+        return $facts;
+    }
+
     public static function facts_hash(array $facts): string
     {
-        return sha1((string) json_encode($facts, JSON_UNESCAPED_UNICODE));
+        return sha1((string) json_encode(self::hash_facts($facts), JSON_UNESCAPED_UNICODE));
     }
 
     /** The stored suggestion for exactly these facts in this language, if any. */

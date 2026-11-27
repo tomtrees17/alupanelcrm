@@ -17,6 +17,19 @@ $ago = fn(int $d) => date('Y-m-d', strtotime("-{$d} days"));
 ok('store kind: by category / store type keywords, in the card\'s order', Desk::store_kind('Advertising', null) === 'signage' && Desk::store_kind('Toko Aluminium & Kaca', null) === 'shop'
     && Desk::store_kind('Kontraktor', null) === 'contractor' && Desk::store_kind('Interior', 'Workshop') === 'interior' && Desk::store_kind('Supplier Bahan', null) === 'distributor'
     && Desk::store_kind(null, null) === 'other' && Desk::store_kind('Sign & Kaca', null) === 'signage');
+// SW-01b: keywords match at the start of a word — "sign" is signage, "design" is not.
+$kindTable = [
+    ['Interior Design', null, 'interior'], ['Desain Interior', null, 'interior'], ['Signage', null, 'signage'],
+    ['Sign Board', 'Neon Box', 'signage'], ['Advertising Agency', null, 'signage'], ['Toko Aluminium & Kaca', null, 'shop'],
+    ['Kontraktor Fasad', null, 'contractor'], ['Distributor ACP', null, 'distributor'], [null, null, 'other'],
+];
+$kindBad = [];
+foreach ($kindTable as [$c, $t, $want]) {
+    if (($got = Desk::store_kind($c, $t)) !== $want) {
+        $kindBad[] = "{$c} {$t} → {$got}";
+    }
+}
+ok('SW-01b store kind table: word-start keywords (Interior Design is interior, not signage)', $kindBad === [], implode('; ', $kindBad));
 $op = Desk::opener($cfgFull, 'signage', 'Sinar Reklame', 'Rian');
 ok('opener: the template of the kind with store, salesperson and brand filled in', str_contains($op, 'Sinar Reklame') && str_contains($op, 'saya Rian dari ALUSIGNPANEL') && !str_contains($op, '{'));
 ok('WhatsApp number: 0812… / +62 812… / 812… → 62812…', Desk::wa_number('0812-3456-7890') === '6281234567890' && Desk::wa_number('+62 812 3456 7890') === '6281234567890'
@@ -186,6 +199,50 @@ ok('the model gets store name, numbers and visit notes in the asked language —
     && !str_contains($userMsg, '0812') && !str_contains($userMsg, 'phone') && !str_contains($userMsg, 'npwp'));
 $g3 = Desk::generate($p, $on, $F, 'zh', $RI, 'rian');
 ok('another language is its own brief (one more call)', $g3['status'] === 'ok' && count($sent) === 2);
+
+// ── SW-01b: the cache key leaves out what drifts by itself ──
+ok('SW-01b: the brief prompt is v2 — dates, not day counts', str_contains((string) json_encode($req['system'] ?? ''), 'cite the date of the last purchase')
+    && AiTask::prompt('visit_brief')[1] === 2 && is_file(__DIR__ . '/../prompts/visit_brief_v1.txt'));
+$p->exec("INSERT INTO customers (id, name, owner, industry) VALUES (4, 'Toko Rian Empat', 'rian', 'signage')");
+$p->exec("INSERT INTO orders (id, order_no, customer_id, customer_name, submitter, status, created_at) VALUES (4, '9004/AMI-CO/11/26', 4, 'Toko Rian Empat', 'rian', 'approved', '{$ago(20)} 10:00:00')");
+$p->exec("INSERT INTO customer_insights (customer_id, computed_on, last_order_date, days_since, avg_interval, order_count, total_amount, top_specs) VALUES
+          (4, '{$today}', '{$ago(20)}', 20, 30, 3, 6000000, 'SJ8010 3.0*0.06 ×20')");
+$daysOn = fn(int $d) => $p->exec("UPDATE customer_insights SET days_since = {$d} WHERE customer_id = 4");   // what the nightly recompute does
+$h4 = fn() => Desk::facts_hash(Desk::facts($p, 'customer', 4, $today));
+$h0 = $h4();
+$g4 = Desk::generate($p, $on, Desk::facts($p, 'customer', 4, $today), 'id', $RI, 'rian');
+$calls4 = (int) $p->query("SELECT COUNT(*) FROM ai_calls WHERE task_type = 'visit_brief'")->fetchColumn();
+$daysOn(21);
+$h1 = $h4();
+$daysOn(23);
+$h3 = $h4();
+$g4b = Desk::generate($p, $on, Desk::facts($p, 'customer', 4, $today), 'id', $RI, 'rian');
+ok('ACCEPTANCE: a day or three later, nothing else changed → same key, the brief is reused, no new call', $g4['status'] === 'ok' && $h1 === $h0 && $h3 === $h0
+    && $g4b['status'] === 'cached' && (int) $p->query("SELECT COUNT(*) FROM ai_calls WHERE task_type = 'visit_brief'")->fetchColumn() === $calls4);
+ok('…the page still shows the real day count (only the key leaves it out)', Desk::facts($p, 'customer', 4, $today)['days_since_purchase'] === 23
+    && !array_key_exists('days_since_purchase', Desk::hash_facts(Desk::facts($p, 'customer', 4, $today))));
+$daysOn(30);
+$h30 = $h4();
+$daysOn(31);
+$h31 = $h4();
+$daysOn(32);
+$h32 = $h4();
+ok('ACCEPTANCE: the key changes once, the day the usual interval is passed; not again the day after', $h30 === $h0 && $h31 !== $h0 && $h32 === $h31);
+$p->prepare("INSERT INTO visits (visit_no, employee_id, visited_at, target_type, customer_id, outcome, note) VALUES ('KV-9', ?, ?, 'customer', 4, 'berminat', 'minta sample')")->execute([$RI, $today . ' 11:00:00']);
+$hVisit = $h4();
+$p->exec("INSERT INTO invoices (invoice_no, order_id, customer, subtotal, ppn, total, amount_paid, invoice_date, due_date) VALUES ('INV-R4', 4, 'Toko Rian Empat', 900000, 100000, 1000000, 0, '{$ago(20)}', '{$ago(5)}')");
+$hDebt = $h4();
+$p->exec("UPDATE customer_insights SET last_order_date = '{$today}', days_since = 0, order_count = 4 WHERE customer_id = 4");
+$hOrder = $h4();
+ok('ACCEPTANCE: a new visit, a new overdue invoice, a new order → the key changes each time', $hVisit !== $h32 && $hDebt !== $hVisit && $hOrder !== $hDebt);
+$hp = fn() => Desk::facts_hash(Desk::facts($p, 'prospect', 40, $today));
+$hp0 = $hp();
+$similar0 = Desk::facts($p, 'prospect', 40, $today)['similar'];
+$p->exec("INSERT INTO customers (id, name, owner, industry) VALUES (5, 'Reklame Baru', 'angga', 'signage')");
+$p->exec("INSERT INTO customer_insights (customer_id, computed_on, order_count, total_amount, top_specs) VALUES (5, '{$today}', 1, 500000, NULL)");
+$similar1 = Desk::facts($p, 'prospect', 40, $today)['similar'];
+ok('ACCEPTANCE: prospect — one more similar customer bought, top three specs unchanged → same key', $similar1['customers'] === $similar0['customers'] + 1
+    && $similar1['top_specs'] === $similar0['top_specs'] && $hp() === $hp0);
 
 // ── pages (as the logged-in users) ──
 $harness = __DIR__ . '/support/run_controller.php';
