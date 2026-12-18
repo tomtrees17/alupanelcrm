@@ -81,7 +81,7 @@ if (function_exists('exec') && is_file($harness)) {
     $o2 = $q()->query('SELECT status, mgr_approver FROM orders WHERE id = 2')->fetch();
     ok('one approval moves the order to the warehouse, recording who approved', $o2['status'] === 'pending_wh' && $o2['mgr_approver'] === 'Mgr', json_encode($o2));
     $cc = $q()->query("SELECT GROUP_CONCAT(user_id) FROM (SELECT DISTINCT user_id FROM notifications WHERE entity_id = 2 AND event = 'order_approved' ORDER BY user_id)")->fetchColumn();
-    ok('OR-01: …and the sales manager and the GM are copied', $cc === '3,4', (string) $cc);
+    ok('OR-01: …the sales manager is copied; the GM who approved is not copied on her own approval', $cc === '3', (string) $cc);
     ok('OR-01: the audit line no longer says 销售经理', !str_contains((string) $q()->query("SELECT detail FROM audit_log WHERE action = 'approve' AND entity_id = 2")->fetchColumn(), '销售经理'));
     // Legacy rows waiting for a supervisor move to the manager stage, once.
     $q()->exec("UPDATE orders SET status = 'pending_sup' WHERE id = 1");

@@ -81,6 +81,7 @@ switch ($action) {
                 $c['tag'], (float) $c['value'], $c['owner'], $c['last_contact'],
             ];
         }
+        audit($pdo, 'customers', 'export', 'customers', null, t('tab_customer_list'), count($rows) . ' rows');
         send_spreadsheet('customers_' . date('Ymd'), '客户列表',
             ['客户', '公司', '联系方式', '邮箱', '城市', '标签', '潜在价值', '负责销售', '最后跟进'],
             $rows);
@@ -89,7 +90,7 @@ switch ($action) {
     case 'create':
         view('customers.form', [
             'pageTitle' => t('btn_new') . ' · ' . t('nav_customers'), 'pageSub' => '', 'customer' => null,
-            'canAssign' => !sees_only_own(),
+            'canAssign' => can_pick_new_owner(),
             'staff' => assignable_staff($pdo),
         ]);
         break;
@@ -101,9 +102,9 @@ switch ($action) {
             flash(t('msg_cust_name_req'), 'error');
             redirect('customers.create');
         }
-        // Privileged users may assign the owner; sales always own what they create.
+        // Sales and (OR-01) the sales manager own what they create; others may pick the owner.
         $owner = own_name();
-        if (!sees_only_own() && trim((string) input('owner', '')) !== '') {
+        if (can_pick_new_owner() && trim((string) input('owner', '')) !== '') {
             $owner = trim((string) input('owner'));
         }
         $cols = implode(',', $fields);
@@ -176,6 +177,7 @@ switch ($action) {
         } else {
             $pdo->prepare("UPDATE customers SET $set WHERE id = ?")
                 ->execute([...array_values($data), $customer['id']]);
+            $after['owner'] = (string) ($customer['owner'] ?? '');   // unchanged: never logged as "X → (空)"
         }
         $diff = audit_diff($customer, $after, [
             'name' => '姓名', 'company' => '公司', 'phone' => '电话', 'email' => '邮箱',

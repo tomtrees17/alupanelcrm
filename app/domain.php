@@ -405,6 +405,50 @@ function notify_order_stage(PDO $pdo, array $order, string $status): void
     }
 }
 
+/**
+ * OR-01 (owner, 2026-12-18): roles told of every step of every order — submitted,
+ * approved, returned, shipped, shipment undone — not only their own. Only to know:
+ * no buttons come with it.
+ */
+function order_watch_roles(): array
+{
+    return ['sales_manager'];
+}
+
+/** The user making the current request (0 when none, e.g. a CLI tool). */
+function acting_user_id(): int
+{
+    $auth = $GLOBALS['auth'] ?? null;
+    return ($auth !== null && $auth->check()) ? (int) ($auth->user()['id'] ?? 0) : 0;
+}
+
+/**
+ * Tell every holder of these roles, once each — except the user doing the step
+ * (an approver is not copied on their own approval) and anyone in $skipIds
+ * (e.g. already told as the order's own salesperson or the assistant who keyed it).
+ */
+function notify_roles_except(PDO $pdo, array $roles, array $skipIds, string $event, string $msgKey, array $args, string $entity = '', ?int $entityId = null, string $label = ''): void
+{
+    $skip = array_fill_keys(array_map('intval', [...$skipIds, acting_user_id()]), true);
+    $full = $pdo->prepare('SELECT * FROM users WHERE id = ?');
+    foreach (array_unique($roles) as $role) {
+        foreach (users_with_role($pdo, $role) as $u) {
+            if (isset($skip[(int) $u['id']])) {
+                continue;
+            }
+            $skip[(int) $u['id']] = true;
+            $full->execute([$u['id']]);
+            notify_user($pdo, $full->fetch() ?: null, $event, $msgKey, $args, $entity, $entityId, $label);
+        }
+    }
+}
+
+/** OR-01: copy the watchers (sales manager) on one step of an order. */
+function notify_order_watchers(PDO $pdo, array $order, string $event, string $msgKey, array $args, array $skipIds = []): void
+{
+    notify_roles_except($pdo, order_watch_roles(), $skipIds, $event, $msgKey, $args, 'order', (int) ($order['id'] ?? 0), (string) ($order['order_no'] ?? ''));
+}
+
 /** People who need to know what happened to an order they are responsible for:
  *  the assistant who keyed it in, and the salesperson it belongs to. */
 function order_stakeholders(PDO $pdo, array $order): array

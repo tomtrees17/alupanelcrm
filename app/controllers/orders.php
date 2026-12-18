@@ -593,7 +593,10 @@ function save_order(PDO $pdo, object $auth, ?array $existing): int   // $auth un
         audit($pdo, 'orders', 'submit', 'order', $oid, $orderNo, '提交主管审批');
         $fresh = $pdo->prepare('SELECT * FROM orders WHERE id = ?');
         $fresh->execute([$oid]);
-        notify_order_stage($pdo, $fresh->fetch() ?: [], order_first_stage());
+        $fo = $fresh->fetch() ?: [];
+        notify_order_stage($pdo, $fo, order_first_stage());
+        notify_order_watchers($pdo, $fo, 'order_submitted_cc', 'wa_order_submitted_cc',
+            [(string) ($fo['order_no'] ?? ''), (string) ($fo['customer_name'] ?? ''), (string) ($fo['submitter'] ?? '')]);
     }
 
     flash($submit ? '订单已提交，进入主管审批。' : '草稿已保存。');
@@ -632,6 +635,8 @@ function submit_order(PDO $pdo, array $order): void
     recompute_reservations($pdo);
     audit($pdo, 'orders', 'submit', 'order', (int) $order['id'], (string) $order['order_no'], '草稿提交，进入主管审批');
     notify_order_stage($pdo, $order, order_first_stage());
+    notify_order_watchers($pdo, $order, 'order_submitted_cc', 'wa_order_submitted_cc',
+        [(string) $order['order_no'], (string) $order['customer_name'], (string) ($order['submitter'] ?? '')]);
     flash(t('msg_order_submitted'));
 }
 
@@ -674,11 +679,10 @@ function approve_order(PDO $pdo, Auth $auth, array $order, string $note): void
                 ->execute(['pending_wh', $note, $name, $today, $oid]);
             audit($pdo, 'orders', 'approve', 'order', $oid, $ono, '审批通过 → 待仓库出货' . $noteSuffix);
             notify_order_stage($pdo, $order, 'pending_wh');
-            // Finance (invoice, collection) and the GM (oversight) are told, not asked.
-            foreach (order_cc_roles() as $role) {
-                notify_role($pdo, $role, 'order_approved', 'wa_order_approved',
-                    [(string) $order['order_no'], (string) $order['customer_name'], $name], 'order', $oid, $ono);
-            }
+            // Finance (invoice, collection), the GM and the sales manager are told, not asked —
+            // the approver is not copied on their own approval (OR-01).
+            notify_roles_except($pdo, order_cc_roles(), [], 'order_approved', 'wa_order_approved',
+                [(string) $order['order_no'], (string) $order['customer_name'], $name], 'order', $oid, $ono);
             flash(t('msg_order_mgr_ok'));
             break;
         case 'pending_wh':
@@ -720,13 +724,17 @@ function reject_order(PDO $pdo, Auth $auth, array $order, string $note): void
         (string) $order['order_no'],
         sprintf('在 %s 阶段驳回，退回草稿；理由: %s', order_status_label((string) $order['status']), $note !== '' ? $note : '(未填)')
     );
+    $told = [];
     foreach (order_stakeholders($pdo, $order) as $u) {
         notify_user(
             $pdo, $u, 'order_rejected', 'wa_order_rejected',
             [(string) $order['order_no'], $name, $note !== '' ? $note : '-'],
             'order', (int) $order['id'], (string) $order['order_no']
         );
+        $told[] = (int) $u['id'];
     }
+    notify_order_watchers($pdo, $order, 'order_rejected_cc', 'wa_order_rejected_cc',
+        [(string) $order['order_no'], (string) $order['customer_name'], $name, $note !== '' ? $note : '-'], $told);
     flash(t('msg_order_rejected'));
 }
 
@@ -776,10 +784,8 @@ function unfulfill_order(PDO $pdo, array $order, string $name, string $reason): 
     }
     audit($pdo, 'orders', 'unfulfill', 'order', (int) $order['id'], (string) $order['order_no'],
         sprintf('撤回发货：加回 %d 项库存，作废送货单 %s、发票 %s，订单退回等仓库；原因: %s', $back, (string) ($do['do_no'] ?? '—'), (string) ($inv['invoice_no'] ?? '—'), $reason));
-    foreach (order_cc_roles() as $role) {
-        notify_role($pdo, $role, 'order_unfulfilled', 'wa_order_unfulfilled',
-            [(string) $order['order_no'], (string) $order['customer_name'], $name, $reason], 'order', (int) $order['id'], (string) $order['order_no']);
-    }
+    notify_roles_except($pdo, order_cc_roles(), [], 'order_unfulfilled', 'wa_order_unfulfilled',
+        [(string) $order['order_no'], (string) $order['customer_name'], $name, $reason], 'order', (int) $order['id'], (string) $order['order_no']);
     return true;
 }
 
@@ -875,13 +881,17 @@ function fulfill_order(PDO $pdo, array $order, string $name, string $note, strin
     );
     audit($pdo, 'finance', 'create', 'invoice', $invId, $invNo, sprintf('由订单 %s 自动生成；合计 %s', $order['order_no'], idr($total)));
 
+    $told = [];
     foreach (order_stakeholders($pdo, $order) as $u) {
         notify_user(
             $pdo, $u, 'order_shipped', 'wa_order_shipped',
             [(string) $order['order_no'], $doNo, $invNo],
             'order', (int) $order['id'], (string) $order['order_no']
         );
+        $told[] = (int) $u['id'];
     }
+    notify_order_watchers($pdo, $order, 'order_shipped_cc', 'wa_order_shipped_cc',
+        [(string) $order['order_no'], (string) $order['customer_name'], $name, $doNo, $invNo], $told);
 }
 
 function find_order(PDO $pdo, int $id): array

@@ -46,6 +46,8 @@ if (function_exists('exec') && is_file($harness)) {
     ok('sales manager: owner read-only on the edit form', !$hasSelect($h) && str_contains($h, 'value="rian" readonly'));
     $edit(2, 'Toko Satu A', 'angga');
     ok('sales manager: a posted owner change is ignored, the rest of the edit saves', $owner() === 'rian' && $name() === 'Toko Satu A');
+    $lastDetail = fn() => (string) ($q("SELECT detail FROM audit_log WHERE action = 'update' ORDER BY id DESC LIMIT 1")[0]['detail'] ?? '');
+    ok('OR-01: …and the audit line does not claim an owner change ("X → (空)")', !str_contains($lastDetail(), '负责销售') && str_contains($lastDetail(), '姓名'));
 
     // GM: none by default either
     $edit(3, 'Toko Satu B', 'angga');
@@ -63,12 +65,19 @@ if (function_exists('exec') && is_file($harness)) {
     // salesperson on their own customer, and the sales assistant
     [$h] = $run(5, 'customers', 'edit', ['id' => 1], null);
     $edit(5, 'Toko Satu', 'angga');
-    $edit(4, 'Toko Satu', 'angga');
-    ok('sales / sales assistant: owner read-only and unchanged', !$hasSelect($h) && $owner() === 'rian');
+    $edit(4, 'Toko Satu C', 'angga');
+    ok('sales / sales assistant: owner read-only and unchanged, no false owner change in the audit', !$hasSelect($h) && $owner() === 'rian' && !str_contains($lastDetail(), '负责销售'));
 
-    // a new customer from the customer form still takes the owner picked there (not a reassignment)
-    $run(2, 'customers', 'store', [], ['name' => 'Toko Baru Form', 'company' => '', 'phone' => '', 'email' => '', 'city' => '', 'tag' => '潜在', 'value' => '0', 'note' => '', 'last_contact' => '', 'owner' => 'angga']);
-    ok('new customer from the form: owner as picked', ($q("SELECT owner FROM customers WHERE name = 'Toko Baru Form'")[0]['owner'] ?? '') === 'angga');
+    // a new customer from the customer form: the sales manager owns it (OR-01); the sales assistant and the GM pick
+    $new = fn(int $uid, string $n) => $run($uid, 'customers', 'store', [], ['name' => $n, 'company' => '', 'phone' => '', 'email' => '', 'city' => '', 'tag' => '潜在', 'value' => '0', 'note' => '', 'last_contact' => '', 'owner' => 'angga']);
+    $ownerOf = fn(string $n) => (string) ($q('SELECT owner FROM customers WHERE name = ' . (new PDO('sqlite::memory:'))->quote($n))[0]['owner'] ?? '?');
+    [$hc] = $run(2, 'customers', 'create', [], null);
+    $new(2, 'Toko Baru SM');
+    ok('OR-01: sales manager creating a customer: no owner choice, owner is himself even if one is posted', !$hasSelect($hc) && $ownerOf('Toko Baru SM') === 'ridwan');
+    [$ha] = $run(4, 'customers', 'create', [], null);
+    $new(4, 'Toko Baru SA');
+    $new(3, 'Toko Baru GM');
+    ok('sales assistant and GM creating a customer: owner as picked', $hasSelect($ha) && $ownerOf('Toko Baru SA') === 'angga' && $ownerOf('Toko Baru GM') === 'angga');
 
     // order entry: the sales assistant picks the salesperson; a new customer belongs to them
     $run(4, 'orders', 'store', [], ['do' => 'draft', 'save_customer' => '1', 'customer_name' => 'Toko Dari Order', 'phone' => '089900000001', 'submitter' => 'angga', 'sales_name' => 'angga',

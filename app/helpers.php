@@ -460,6 +460,23 @@ function can_export_customer_data(): bool
 }
 
 /**
+ * Who picks the owner of a customer they create on the customer form. Sales own what
+ * they create; OR-01 (owner, 2026-12-18): so does the sales manager, unless the role
+ * holds 'assign'. The sales assistant, GM and others keep the choice.
+ */
+function can_pick_new_owner(): bool
+{
+    $auth = $GLOBALS['auth'] ?? null;
+    if ($auth === null || !$auth->check()) {
+        return false;
+    }
+    if (sees_only_own()) {
+        return false;
+    }
+    return ($auth->user()['role'] ?? '') !== 'sales_manager' || can_assign();
+}
+
+/**
  * OR-01: who may hand out prospects and change an existing customer's owner —
  * admin, or a role granted 'assign' in 权限设置 (none by default).
  */

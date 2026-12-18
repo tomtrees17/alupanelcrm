@@ -444,6 +444,13 @@ chown -R www:www data
 - **客户资料导出**：`can_export_customer_data()` = 仅管理员，不再看 `export`：客户列表 `customers.export`、回访清单 `insights.export`、拜访周报 `visits.export`（含潜客电话、地址、地图链接）。非管理员不显示按钮，直接访问 403。库存 / 财务发票 / 银行回款 / 年度销售导出仍按 `can_export()`；发票与送货单 Word、Coretax 导入表不变。
 - **分配权**：新视图权限 `assign`（「分配客户与潜客 / Atur penanggung jawab」，`can_assign()`，默认不给任何角色，管理员始终可用；无需迁移）。潜客分配 `visits.assign` 需要它（仍需能看潜客页 `visits_all`）；`visits_all` 只剩「看全部拜访与全员工作台」。编辑**已有**客户时没有 `assign` 负责人只读，提交的负责人改动被忽略（其余字段照常保存）。不变：新建客户表单选负责人、录单时选销售员与录单新建客户归该销售员、数据整理里管理员专用的批量分配、销售工作台自行认领潜客。
 - **测试**：`tests/assign_permission_test.php`（客户负责人）；roles / notify / dashboard / order_files / visits / desk / insights_view / customer_export_scope 按新规则改写。
+- **补改（同日，上线前）**：
+  - 销售经理对**所有订单的每一步**收抄送（`order_watch_roles()` = sales_manager，`notify_order_watchers()`）：提交 `order_submitted_cc`、退回 `order_rejected_cc`、仓库出货 `order_shipped_cc` 为新增；批准 `order_approved`、撤回发货 `order_unfulfilled` 走 `order_cc_roles()`。只知情，无按钮。
+  - 抄送一律跳过做这一步的人（`notify_roles_except()` + `acting_user_id()`）：批准人不收自己那条；已作为该单销售员 / 录单人收到通知的不重复收。
+  - 没有 assign 的人编辑客户：审计里负责人保持原值，不再记成「X → (空)」（OR-01 前销售员编辑也有这个误记）。
+  - 客户列表导出写审计 customers/export/customers（行数）。
+  - 客户表单新建客户：sales_manager 负责人固定为本人（角色被勾 assign 时可选，`can_pick_new_owner()`）；销售助理、总经理等保留选择；销售照旧归本人。
+  - 测试：`tests/order_watch_test.php`（一张别人的单提交 → 退回 → 再提交 → 批准 → 出货 → 撤回，两个销售经理每步各一条）。
 
 ## 6zu. 撤回发货 WH-01（2026-12-18）
 

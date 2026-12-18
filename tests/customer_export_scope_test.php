@@ -40,7 +40,11 @@ if (function_exists('shell_exec') && class_exists('ZipArchive') && is_file($harn
     };
     $none = fn(string $x) => !str_contains($x, 'Toko ') && !str_contains($x, '0811000000');
     ok('OR-01: sales, sales assistant, sales manager, GM — 导出 ticked, yet no customer export', $none($export(2)) && $none($export(3)) && $none($export(4)) && $none($export(5)));
+    $exAudit = fn() => (new PDO('sqlite:' . $db))->query("SELECT COUNT(*) FROM audit_log WHERE module = 'customers' AND action = 'export' AND entity = 'customers'")->fetchColumn();
+    ok('OR-01: refused exports leave no audit line', (int) $exAudit() === 0);
     $admin = $export(1);
+    ok('OR-01: the customer-list export is audited (who, when, how many rows)', (int) $exAudit() === 1
+        && (new PDO('sqlite:' . $db))->query("SELECT user_name || '|' || detail FROM audit_log WHERE entity = 'customers' AND action = 'export'")->fetchColumn() === 'Admin|4 rows');
     ok('OR-01: admin still exports every customer with phone', str_contains($admin, 'Toko Calvin') && str_contains($admin, 'Toko Rian Satu') && str_contains($admin, 'Toko Tanpa PIC') && str_contains($admin, '081100000003'));
     // The list page shows the button to admin only.
     $page = function (int $uid) use ($db, $harness): string {
