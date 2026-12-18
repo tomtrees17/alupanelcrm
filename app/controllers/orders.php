@@ -71,6 +71,7 @@ switch ($action) {
             'canLinkCo' => co_can_link($auth, $order), 'coAvailable' => CoNumbers::available($pdo, 120, $order['co_no'] ?? null),
             'order' => $order, 'items' => $items->fetchAll(), 'totals' => $totals,
             'invoice' => $invoice, 'deliveryId' => $deliveryId, 'shots' => OrderFiles::list($pdo, (int) $order['id']),
+            'canUnship' => $order['status'] === 'approved' && can_ship_undo($auth), 'unships' => unship_history($pdo, (int) $order['id']),
         ]);
         break;
 
@@ -174,6 +175,43 @@ switch ($action) {
             exit('Not found');
         }
         Hr::send_file(0, (string) $att['stored'], (string) $att['mime'], (string) $att['name'], OrderFiles::dir((int) $order['id']));
+        break;
+
+    // ── WH-01 撤回发货: confirm page (POST from the order page) and the undo ──
+    case 'unship_form':
+    case 'unship':
+        Csrf::verify();
+        $order = find_order($pdo, (int) input('id', 0));
+        if (!can_ship_undo($auth)) {
+            http_response_code(403);
+            flash(t('unship_no_access'), 'error');
+            redirect('orders.show', ['id' => $order['id']]);
+        }
+        $block = ship_undo_block($pdo, $auth, $order, date('Y-m-d'));
+        if ($action === 'unship_form') {
+            $its = $pdo->prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id');
+            $its->execute([$order['id']]);
+            $lines = [];
+            foreach ($its->fetchAll() as $it) {
+                $pid = match_product_id($pdo, (string) $it['sku'], (string) $it['spec']);
+                $lines[] = $it + ['matched' => $pid !== null];
+            }
+            view('orders.unship', ['pageTitle' => t('unship_title'), 'pageSub' => (string) $order['order_no'], 'order' => $order, 'block' => $block,
+                'lines' => $lines, 'invoice' => shipped_invoice($pdo, $order), 'do' => shipped_do($pdo, $order)]);
+            break;
+        }
+        if ($block !== null) {
+            flash($block, 'error');
+            redirect('orders.show', ['id' => $order['id']]);
+        }
+        $reason = trim((string) input('reason', ''));
+        if ($reason === '') {
+            flash(t('unship_need_reason'), 'error');
+            redirect('orders.show', ['id' => $order['id']]);
+        }
+        $ok = unfulfill_order($pdo, $order, own_name(), mb_substr($reason, 0, 500));
+        flash(t($ok ? 'unship_done' : 'unship_err_changed'), $ok ? 'success' : 'error');
+        redirect('orders.show', ['id' => $order['id']]);
         break;
 
     case 'reject':
@@ -690,6 +728,67 @@ function reject_order(PDO $pdo, Auth $auth, array $order, string $note): void
         );
     }
     flash(t('msg_order_rejected'));
+}
+
+/**
+ * Undo a warehouse confirmation, in one transaction: stock back (stock_txn in_undo,
+ * not an arrival), DO and invoice voided (kept), order back to 等仓库, reservation
+ * restored. False when someone else changed the order first (conditional UPDATE).
+ */
+function unfulfill_order(PDO $pdo, array $order, string $name, string $reason): bool
+{
+    $inv = shipped_invoice($pdo, $order);
+    $do = shipped_do($pdo, $order);
+    $why = '撤回发货：' . $reason;
+    $back = 0;
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare("UPDATE orders SET status = 'pending_wh', wh_note = NULL, wh_approver = NULL, wh_date = NULL, do_number = NULL, invoice_number = NULL
+                              WHERE id = ? AND status = 'approved'");
+        $st->execute([(int) $order['id']]);
+        if ($st->rowCount() !== 1) {
+            $pdo->rollBack();
+            return false;
+        }
+        $items = $pdo->prepare('SELECT * FROM order_items WHERE order_id = ?');
+        $items->execute([(int) $order['id']]);
+        foreach ($items->fetchAll() as $it) {
+            // the same matching as fulfill_order(): a line that was not deducted is not added back
+            $pid = match_product_id($pdo, (string) $it['sku'], (string) $it['spec']);
+            if ($pid) {
+                adjust_stock($pdo, $pid, 'in_undo', (int) $it['qty'], (string) $order['order_no'], '撤回发货回库');
+                $back++;
+            }
+        }
+        if ($do !== null) {
+            $pdo->prepare("UPDATE delivery_orders SET voided_at = datetime('now','localtime'), voided_by = ?, void_reason = ? WHERE id = ? AND voided_at IS NULL")
+                ->execute([$name, $why, (int) $do['id']]);
+        }
+        if ($inv !== null) {
+            $pdo->prepare("UPDATE invoices SET voided_at = datetime('now','localtime'), voided_by = ?, void_reason = ? WHERE id = ? AND voided_at IS NULL")
+                ->execute([$name, $why, (int) $inv['id']]);
+        }
+        recompute_reservations($pdo);
+        $pdo->commit();
+    } catch (Throwable $ex) {
+        $pdo->rollBack();
+        throw $ex;
+    }
+    audit($pdo, 'orders', 'unfulfill', 'order', (int) $order['id'], (string) $order['order_no'],
+        sprintf('撤回发货：加回 %d 项库存，作废送货单 %s、发票 %s，订单退回等仓库；原因: %s', $back, (string) ($do['do_no'] ?? '—'), (string) ($inv['invoice_no'] ?? '—'), $reason));
+    foreach (order_cc_roles() as $role) {
+        notify_role($pdo, $role, 'order_unfulfilled', 'wa_order_unfulfilled',
+            [(string) $order['order_no'], (string) $order['customer_name'], $name, $reason], 'order', (int) $order['id'], (string) $order['order_no']);
+    }
+    return true;
+}
+
+/** 出货已撤回 entries of an order, for the order page's timeline (from the audit log). */
+function unship_history(PDO $pdo, int $orderId): array
+{
+    $st = $pdo->prepare("SELECT created_at, user_name, detail FROM audit_log WHERE module = 'orders' AND action = 'unfulfill' AND entity = 'order' AND entity_id = ? ORDER BY id");
+    $st->execute([$orderId]);
+    return array_map(fn($r) => $r + ['reason' => (string) preg_replace('/^.*原因: /su', '', (string) $r['detail'])], $st->fetchAll());
 }
 
 /** Warehouse confirmation: deduct stock, create DO + invoice. */

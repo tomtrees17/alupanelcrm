@@ -700,7 +700,7 @@ final class SalesHistory
         }
         $st = $pdo->prepare("SELECT substr(o.wh_date,1,7) m, SUM(oi.qty) q FROM order_items oi JOIN orders o ON o.id = oi.order_id
                               WHERE o.status = 'approved' AND COALESCE(o.wh_date,'') <> ''
-                                AND NOT EXISTS (SELECT 1 FROM invoices vi WHERE vi.order_id = o.id AND vi.voided_at IS NOT NULL)
+                                AND (EXISTS (SELECT 1 FROM invoices li WHERE li.order_id = o.id AND li.voided_at IS NULL) OR NOT EXISTS (SELECT 1 FROM invoices vi WHERE vi.order_id = o.id AND vi.voided_at IS NOT NULL))
                                 AND date(o.wh_date) BETWEEN ? AND ?" . str_replace('submitter', 'o.submitter', $ownerSql) . ' GROUP BY m');
         $st->execute(array_merge([$from, $to], $ownerArg));
         foreach ($st as $r) {
@@ -744,7 +744,7 @@ final class SalesHistory
         }
         $st = $pdo->prepare("SELECT COALESCE(o.submitter,'') s, SUM(oi.qty) q FROM order_items oi JOIN orders o ON o.id = oi.order_id
                               WHERE o.status = 'approved' AND COALESCE(o.wh_date,'') <> ''
-                                AND NOT EXISTS (SELECT 1 FROM invoices vi WHERE vi.order_id = o.id AND vi.voided_at IS NOT NULL)
+                                AND (EXISTS (SELECT 1 FROM invoices li WHERE li.order_id = o.id AND li.voided_at IS NULL) OR NOT EXISTS (SELECT 1 FROM invoices vi WHERE vi.order_id = o.id AND vi.voided_at IS NOT NULL))
                                 AND date(o.wh_date) BETWEEN ? AND ?" . str_replace('submitter', 'o.submitter', $ownerSql) . ' GROUP BY s');
         $st->execute(array_merge([$from, $to], $ownerArg));
         foreach ($st as $r) {

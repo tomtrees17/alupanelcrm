@@ -17,7 +17,7 @@
     <?php if (!$dos): ?><tr><td colspan="6" class="empty"><?= t('no_data') ?></td></tr><?php endif; ?>
     <?php foreach ($dos as $d): ?>
         <tr>
-            <td><code><?= e($d['do_no']) ?></code></td>
+            <td><code><?= e($d['do_no']) ?></code><?php if (!empty($d['voided_at'])): ?> <span class="tag tag-red"><?= t('do_voided') ?> / BATAL</span><?php endif; ?></td>
             <td><code><?= e($d['order_no'] ?? '') ?></code></td>
             <td><strong><?= e($d['customer']) ?></strong><br><span class="muted"><?= e($d['company']) ?></span></td>
             <td><?= e($d['pickup_date']) ?></td>

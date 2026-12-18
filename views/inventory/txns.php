@@ -1,5 +1,5 @@
 <?php /** @var array $txns */
-$typeClass = ['in' => 'tag-green', 'out' => 'tag-orange', 'out_auto' => 'tag-purple'];
+$typeClass = ['in' => 'tag-green', 'out' => 'tag-orange', 'out_auto' => 'tag-purple', 'in_undo' => 'tag-blue'];
 ?>
 <div class="page-head">
     <h1><?= t('btn_stock_txns') ?></h1>

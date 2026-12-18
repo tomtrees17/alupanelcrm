@@ -67,7 +67,7 @@ final class Insights
         // One row per shipped order: customer, purchase day, amount.
         $orders = $pdo->query(
             "SELECT o.id, o.customer_id,
-                    COALESCE((SELECT MIN(d.pickup_date) FROM delivery_orders d WHERE d.order_id = o.id AND COALESCE(d.pickup_date,'') <> ''), date(o.created_at)) AS day,
+                    COALESCE((SELECT MIN(d.pickup_date) FROM delivery_orders d WHERE d.order_id = o.id AND d.voided_at IS NULL AND COALESCE(d.pickup_date,'') <> ''), date(o.created_at)) AS day,
                     COALESCE((SELECT SUM(qty * price) FROM order_items WHERE order_id = o.id), 0) + COALESCE(o.shipping_cost, 0) AS amount
                FROM orders o
               WHERE o.customer_id IS NOT NULL AND o." . Enrich::SHIPPED . '

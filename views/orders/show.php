@@ -39,6 +39,12 @@ $canAct = $auth->isAdmin() || in_array($auth->user()['role'] ?? '', order_action
         <a class="btn btn-ghost" href="<?= url('orders.print_co', ['id' => $order['id']]) ?>" target="_blank"><?= t('btn_print') ?> · CO</a>
         <?php if (!empty($deliveryId)): ?><a class="btn btn-ghost" href="<?= url('delivery.print', ['id' => $deliveryId]) ?>" target="_blank"><?= t('btn_print') ?> · DO</a><?php endif; ?>
         <?php if (!empty($invoice)): ?><a class="btn btn-ghost" href="<?= url('finance.print', ['id' => $invoice['id']]) ?>" target="_blank"><?= t('btn_print') ?> · Invoice</a><?php endif; ?>
+        <?php if (!empty($canUnship)): ?>
+            <form method="post" action="<?= url('orders.unship_form') ?>" style="display:inline">
+                <?= Csrf::field() ?><input type="hidden" name="id" value="<?= (int) $order['id'] ?>">
+                <button class="btn btn-ghost" type="submit" style="color:var(--danger)"><?= t('unship_btn') ?></button>
+            </form>
+        <?php endif; ?>
         <?php if (order_editable($order)): ?>
             <a class="btn btn-ghost" href="<?= url('orders.edit', ['id' => $order['id']]) ?>"><?= t('btn_edit') ?></a>
             <form method="post" action="<?= url('orders.submit') ?>" style="display:inline">
@@ -66,6 +72,9 @@ $canAct = $auth->isAdmin() || in_array($auth->user()['role'] ?? '', order_action
             </div>
         <?php endforeach; ?>
     </div>
+    <?php foreach (($unships ?? []) as $u): ?>
+        <div class="notes unship-line" style="margin-top:8px">↩ <strong><?= t('unship_history') ?></strong> · <?= e(Hr::dmy(substr((string) $u['created_at'], 0, 10))) ?> <?= e(substr((string) $u['created_at'], 11, 5)) ?> · <?= e((string) $u['user_name']) ?> · <?= e($u['reason']) ?></div>
+    <?php endforeach; ?>
 </div></div>
 
 <div class="grid-2">

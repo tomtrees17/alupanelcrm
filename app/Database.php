@@ -472,6 +472,17 @@ final class Database
         if (!in_array('customer_matched', array_column($pdo->query('PRAGMA table_info(orders)')->fetchAll(), 'name'), true)) {
             $pdo->exec('ALTER TABLE orders ADD COLUMN customer_matched TEXT');
         }
+        // WH-01 撤回发货: a voided DO is kept; the warehouse gets ship_undo once (later admin edits stick)
+        $dcols = array_column($pdo->query('PRAGMA table_info(delivery_orders)')->fetchAll(), 'name');
+        foreach (['voided_at', 'voided_by', 'void_reason'] as $col) {
+            if (!in_array($col, $dcols, true)) {
+                $pdo->exec("ALTER TABLE delivery_orders ADD COLUMN {$col} TEXT");
+            }
+        }
+        if (!$pdo->query("SELECT 1 FROM app_meta WHERE k = 'perm_ship_undo_v1'")->fetchColumn()) {
+            $pdo->exec("INSERT OR IGNORE INTO role_permissions (role, module) VALUES ('warehouse', 'ship_undo')");
+            $pdo->exec("INSERT OR IGNORE INTO app_meta (k, v) VALUES ('perm_ship_undo_v1', '1')");
+        }
         // SW-01 我的工作台: self-claimed prospects, cached visit briefs
         if (!in_array('claimed', array_column($pdo->query('PRAGMA table_info(prospects)')->fetchAll(), 'name'), true)) {
             $pdo->exec('ALTER TABLE prospects ADD COLUMN claimed INTEGER NOT NULL DEFAULT 0');

@@ -55,7 +55,7 @@ final class DeskSales
             return ['stage' => 'pending_wh', 'since' => $o['mgr_date'] ?: $o['sup_date'] ?: $o['created_at']];
         }
         // approved: DO and invoice issued by the warehouse
-        $do = $pdo->prepare('SELECT do_no, pickup_date, delivery_service, driver, vehicle_plate FROM delivery_orders WHERE order_id = ? ORDER BY id DESC LIMIT 1');
+        $do = $pdo->prepare('SELECT do_no, pickup_date, delivery_service, driver, vehicle_plate FROM delivery_orders WHERE order_id = ? AND voided_at IS NULL ORDER BY id DESC LIMIT 1');
         $do->execute([(int) $o['id']]);
         $d = $do->fetch(PDO::FETCH_ASSOC) ?: [];
         $inv = self::order_invoice($pdo, $o);

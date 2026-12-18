@@ -311,7 +311,7 @@ Database::migrate($old);
 $tables = $old->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('ai_calls', 'ai_suggestions') ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
 ok('migrate: ai_calls and ai_suggestions created', $tables === ['ai_calls', 'ai_suggestions']);
 $permsAfter = $old->query("SELECT role || ':' || module FROM role_permissions ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN);
-ok('migrate: only finance_manager gains ai_usage', array_values(array_diff($permsAfter, $permsBefore)) === ['finance_manager:ai_usage']);
+ok('migrate: only finance_manager gains ai_usage', array_values(array_filter(array_diff($permsAfter, $permsBefore), fn($x) => str_ends_with($x, ':ai_usage'))) === ['finance_manager:ai_usage']);   // other migrations (e.g. WH-01 ship_undo) may add their own
 ok('migrate: the inventory ledger is untouched', $old->query("SELECT question || '|' || in_tokens FROM ai_queries")->fetchAll(PDO::FETCH_COLUMN) === ['stok 4.0|100']);
 $old->exec("DELETE FROM role_permissions WHERE module = 'ai_usage'");   // the admin takes it away again
 Database::migrate($old);

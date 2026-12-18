@@ -18,6 +18,7 @@ $cfg = $GLOBALS['config'];
 </div>
 
 <div class="sheet">
+    <?php if (!empty($do['voided_at'])): ?><div class="void-stamp">VOID / BATAL</div><?php endif; ?>
     <div class="doc-head">
         <div>
             <div class="co-name"><?= e($cfg['company_full']) ?></div>

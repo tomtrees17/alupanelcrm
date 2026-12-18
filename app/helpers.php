@@ -218,7 +218,7 @@ function tr_priority(string $p): string
 
 function tr_txn_type(string $type): string
 {
-    return ['in' => t('txn_in'), 'out' => t('txn_out'), 'out_auto' => t('txn_out_auto')][$type] ?? $type;
+    return ['in' => t('txn_in'), 'out' => t('txn_out'), 'out_auto' => t('txn_out_auto'), 'in_undo' => t('txn_in_undo')][$type] ?? $type;
 }
 
 /** Order approval workflow. */
@@ -311,7 +311,7 @@ function controllable_modules(): array
 /** Non-route view permissions (dashboard widgets, export, etc.), configurable per role. */
 function view_permissions(): array
 {
-    return ['performance', 'export', 'insights_all', 'hr_all', 'ai_usage', 'visits_all', 'visits_import'];   // 全员销售业绩 / 导出 Excel / 全部客户分析 / 人力档案看全部（不含薪资）/ AI 使用情况
+    return ['performance', 'export', 'insights_all', 'hr_all', 'ai_usage', 'visits_all', 'visits_import', 'ship_undo'];   // … / 撤回发货 (WH-01)   // 全员销售业绩 / 导出 Excel / 全部客户分析 / 人力档案看全部（不含薪资）/ AI 使用情况
 }
 
 /** All permission keys shown in the 权限设置 matrix. */
@@ -332,7 +332,7 @@ function default_permissions(): array
         'supervisor'      => ['hr', 'visits', 'customers', 'insights', 'insights_all', 'pipeline', 'tasks', 'orders', 'inventory', 'approvals'],
         'sales'           => ['hr', 'visits', 'customers', 'insights', 'pipeline', 'tasks', 'orders', 'inventory', 'approvals'],
         'sales_assistant' => ['hr', 'visits', 'visits_import', 'customers', 'insights', 'pipeline', 'tasks', 'orders', 'inventory', 'approvals'],
-        'warehouse'       => ['hr', 'visits', 'orders', 'inventory', 'approvals'],
+        'warehouse'       => ['hr', 'visits', 'orders', 'inventory', 'approvals', 'ship_undo'],
         'hr'              => ['hr', 'visits', 'customers', 'insights', 'tasks', 'approvals'],
         'clerk'           => ['hr', 'visits', 'customers', 'insights', 'tasks', 'orders', 'approvals'],
         // admin is omitted on purpose → always full access.
@@ -646,7 +646,7 @@ function audit_actions(): array
         'create', 'update', 'delete', 'submit', 'approve', 'reject', 'fulfill',
         'pay', 'reverse', 'void', 'unvoid', 'adjust', 'move', 'permission', 'password', 'login', 'logout', 'login_failed',
         'merge', 'assign', 'enrich', 'cleanup', 'resign', 'unresign', 'upload', 'handle', 'activate', 'renew', 'convert', 'terminate', 'export',
-        'import', 'confirm', 'classify', 'link', 'claim', 'release',
+        'import', 'confirm', 'classify', 'link', 'claim', 'release', 'unfulfill',
     ];
 }
 
@@ -673,7 +673,7 @@ function audit_action_class(string $a): string
         'merge' => 'tag-orange', 'assign' => 'tag-blue', 'enrich' => 'tag-blue', 'cleanup' => 'tag-orange',
         'resign' => 'tag-red', 'unresign' => 'tag-orange', 'upload' => 'tag-blue', 'handle' => 'tag-green',
         'activate' => 'tag-green', 'renew' => 'tag-blue', 'convert' => 'tag-blue', 'terminate' => 'tag-red', 'export' => 'tag-purple',
-        'import' => 'tag-blue', 'confirm' => 'tag-green', 'classify' => 'tag-orange', 'link' => 'tag-blue', 'claim' => 'tag-green', 'release' => 'tag-orange',
+        'import' => 'tag-blue', 'confirm' => 'tag-green', 'classify' => 'tag-orange', 'link' => 'tag-blue', 'claim' => 'tag-green', 'release' => 'tag-orange', 'unfulfill' => 'tag-red',
     ][$a] ?? 'tag-gray';
 }
 

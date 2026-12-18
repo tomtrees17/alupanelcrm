@@ -228,6 +228,12 @@ $config = [
 
     'db_path'  => __DIR__ . '/data/crm.sqlite',
 
+    // WH-01 撤回发货: a non-admin may undo a shipment within N days of the warehouse
+    // confirmation and in the same calendar month; the admin has no time limit.
+    'orders' => [
+        'ship_undo_days' => 7,
+    ],
+
     // MG-01 老板提醒 (docs/任务卡-老板提醒.md): boss-only todos, rules only.
     // workdays: ISO weekday numbers (1 = Monday … 7 = Sunday); add 6 if Saturday is a working day.
     'alerts' => [

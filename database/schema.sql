@@ -177,6 +177,9 @@ CREATE TABLE delivery_orders (
     driver        TEXT,
     vehicle_plate TEXT,
     note          TEXT,
+    voided_at     TEXT,                      -- WH-01: the shipment was undone; kept, printed as BATAL
+    voided_by     TEXT,
+    void_reason   TEXT,
     created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 

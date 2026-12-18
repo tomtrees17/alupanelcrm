@@ -241,7 +241,8 @@ final class Dashboard
      * period's sheets and its sales describe the same goods.
      */
     private const SHIPPED_SHEETS = "o.status = 'approved' AND COALESCE(o.wh_date, '') <> ''
-        AND NOT EXISTS (SELECT 1 FROM invoices vi WHERE vi.order_id = o.id AND vi.voided_at IS NOT NULL)";
+        AND (EXISTS (SELECT 1 FROM invoices li WHERE li.order_id = o.id AND li.voided_at IS NULL)
+             OR NOT EXISTS (SELECT 1 FROM invoices vi WHERE vi.order_id = o.id AND vi.voided_at IS NOT NULL))";   // WH-01: an undone then re-shipped order has a void and a live invoice
 
     /** Shipped sheets (张数) per ship day. */
     private static function sheet_rows(PDO $pdo, string $from, string $to, ?string $owner): array

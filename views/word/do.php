@@ -10,6 +10,7 @@
         <span style="font-size:8.5pt;color:#444"><?= e($cfg['company_addr']) ?></span>
     </td>
     <td style="width:38%;text-align:right">
+        <?php if (!empty($do['voided_at'])): ?><span style="font-size:16pt;color:#CC0000;border:2px solid #CC0000;padding:2pt 8pt"><b>VOID / BATAL</b></span><br><?php endif; ?>
         <span style="font-size:18pt;letter-spacing:3pt"><b>SURAT JALAN</b></span><br>
         <b>No: <?= e($do['do_no']) ?></b><br>
         <span style="font-size:9pt">Tanggal: <?= e($do['pickup_date']) ?></span><br>

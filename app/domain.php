@@ -8,7 +8,7 @@ declare(strict_types=1);
 /** Apply a stock movement and log a transaction. */
 function adjust_stock(PDO $pdo, int $productId, string $type, int $qty, string $ref, string $note = ''): void
 {
-    $delta = $type === 'in' ? $qty : -$qty;
+    $delta = in_array($type, ['in', 'in_undo'], true) ? $qty : -$qty;   // in_undo: 撤回发货回库 (WH-01), not an arrival
     $pdo->prepare('UPDATE products SET stock = stock + ? WHERE id = ?')->execute([$delta, $productId]);
     $pdo->prepare('INSERT INTO stock_txn (product_id,type,qty,ref,note) VALUES (?,?,?,?,?)')
         ->execute([$productId, $type, $qty, $ref, $note]);
@@ -531,6 +531,87 @@ function invoice_void_block(PDO $pdo, array $invoice): ?string
     $st->execute([(int) $invoice['id']]);
     if (abs((float) $st->fetchColumn()) > 0.005) {
         return t('void_err_has_payment');
+    }
+    return null;
+}
+
+// ── WH-01 撤回发货 (docs/任务卡-撤回发货.md) ──
+
+/** May the current user undo shipments? Admin, or a role granted ship_undo in 权限设置. */
+function can_ship_undo(object $auth): bool
+{
+    return $auth->isAdmin() || can_access('ship_undo');
+}
+
+/** The order's invoice / DO as shipped (by the numbers on the order, else the latest for the order). */
+function shipped_invoice(PDO $pdo, array $order): ?array
+{
+    $st = $pdo->prepare("SELECT * FROM invoices WHERE (invoice_no = ? AND ? <> '') OR (order_id = ? AND ? = '') ORDER BY id DESC LIMIT 1");
+    $no = (string) ($order['invoice_number'] ?? '');
+    $st->execute([$no, $no, (int) $order['id'], $no]);
+    return $st->fetch() ?: null;
+}
+
+function shipped_do(PDO $pdo, array $order): ?array
+{
+    $st = $pdo->prepare("SELECT * FROM delivery_orders WHERE (do_no = ? AND ? <> '') OR (order_id = ? AND ? = '' AND voided_at IS NULL) ORDER BY id DESC LIMIT 1");
+    $no = (string) ($order['do_number'] ?? '');
+    $st->execute([$no, $no, (int) $order['id'], $no]);
+    return $st->fetch() ?: null;
+}
+
+/**
+ * Is the invoice already in a generated Coretax import file? The exports keep no
+ * invoice list, so it is inferred (owner 2026-12-18): a current (not superseded)
+ * 'faktur' export whose period holds the invoice date, generated after the invoice,
+ * and the invoice classed FAKTUR. The GUNGGUNG retail list does not count.
+ */
+function invoice_in_coretax(PDO $pdo, array $invoice): bool
+{
+    $st = $pdo->prepare("SELECT 1 FROM faktur_exports WHERE kind = 'faktur' AND superseded_at IS NULL AND ? BETWEEN period_from AND period_to AND created_at >= ? LIMIT 1");
+    $st->execute([(string) $invoice['invoice_date'], (string) $invoice['created_at']]);
+    if (!$st->fetchColumn()) {
+        return false;
+    }
+    $row = $pdo->prepare('SELECT i.*, o.client_type, c.name AS cname, c.company AS ccompany, c.tax_npwp, c.tax_nik
+                            FROM invoices i LEFT JOIN orders o ON o.id = i.order_id LEFT JOIN customers c ON c.id = o.customer_id WHERE i.id = ?');
+    $row->execute([(int) $invoice['id']]);
+    $r = $row->fetch();
+    return $r && Faktur::class_of($r) === 'FAKTUR';
+}
+
+/**
+ * Why this shipment cannot be undone (null = it can). Shared by the confirm page and
+ * the submit, so both reach the same verdict. The time limit stops non-admins only.
+ */
+function ship_undo_block(PDO $pdo, object $auth, array $order, string $today): ?string
+{
+    if (($order['status'] ?? '') !== 'approved') {
+        return t('unship_err_status');
+    }
+    $inv = shipped_invoice($pdo, $order);
+    if ($inv !== null) {
+        if (!empty($inv['voided_at'])) {
+            return t('unship_err_voided');
+        }
+        $paid = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM payments WHERE invoice_id = ?');
+        $paid->execute([(int) $inv['id']]);
+        $alloc = $pdo->prepare('SELECT 1 FROM payment_allocations WHERE invoice_id = ? LIMIT 1');
+        $alloc->execute([(int) $inv['id']]);
+        if (abs((float) $paid->fetchColumn()) > 0.005 || $alloc->fetchColumn()) {
+            return t('unship_err_paid');
+        }
+        if (trim((string) ($inv['tax_invoice_no'] ?? '')) !== '' || invoice_in_coretax($pdo, $inv)) {
+            return t('unship_err_tax');
+        }
+    }
+    if (!$auth->isAdmin()) {
+        $shipped = substr((string) ($order['wh_date'] ?? ''), 0, 10);
+        $days = max(1, (int) ($GLOBALS['config']['orders']['ship_undo_days'] ?? 7));
+        if ($shipped === '' || substr($shipped, 0, 7) !== substr($today, 0, 7)
+            || (strtotime($today) - strtotime($shipped)) / 86400 > $days) {
+            return sprintf(t('unship_err_late'), $days);
+        }
     }
     return null;
 }
