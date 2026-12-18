@@ -13,7 +13,7 @@ if (function_exists('shell_exec') && is_file($harness)) {
     $f = new PDO('sqlite:' . $db);
     $f->exec((string) @file_get_contents(__DIR__ . '/../database/schema.sql'));
     $f->exec("INSERT INTO users (id, name, email, password_hash, role) VALUES
-        (1, 'Admin', 'a@x', 'x', 'admin'), (2, 'ridwan', 'r@x', 'x', 'sales_manager'), (3, 'nasya', 'n@x', 'x', 'sales_assistant'),
+        (1, 'Admin', 'a@x', 'x', 'admin'), (2, 'tania', 'r@x', 'x', 'manager'), (3, 'nasya', 'n@x', 'x', 'sales_assistant'),
         (4, 'sinta', 's@x', 'x', 'sales_assistant'), (5, 'rian', 'ri@x', 'x', 'sales')");
     $f->exec("INSERT INTO products (id, sku, name, spec, price, stock) VALUES (1, 'SJ8001', 'ACP', '4.0*0.30', 679279.28, 500)");
     $f->exec("INSERT INTO orders (id, order_no, customer_name, company, submitter, created_by, status, payment_term, price_basis) VALUES
@@ -101,7 +101,7 @@ if (function_exists('shell_exec') && is_file($harness)) {
 
     [$appr2] = $run(2, 'show', ['id' => 2]);
     [$appr1] = $run(2, 'show', ['id' => 1]);
-    ok('optional: the sales manager approving an order without a screenshot sees the reminder; with one, none',
+    ok('optional: the approver (GM, OR-01) on an order without a screenshot sees the reminder; with one, none',
         str_contains($appr2, 'oa-missing') && str_contains($appr2, $zh('oa_missing')) && !str_contains($appr1, 'oa-missing'));
 
     $run(3, 'store', [], ['do' => 'draft', 'customer_name' => 'CV Baru', 'sales_name' => 'rian', 'submitter' => 'rian', 'product_id' => ['1'], 'sku' => ['SJ8001'], 'color' => ['Pure White'],

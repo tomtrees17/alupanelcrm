@@ -291,10 +291,14 @@ if (function_exists('exec') && is_file($harness)) {
     [$lay] = $run(3, 'index');
     ok('sidebar: 我的工作台 for the salesperson', str_contains($lay, 'r=desk.index') && str_contains($lay, I18N['zh']['nav_desk']));
 
-    // a manager's reassignment in 潜客 is not a self-claim
+    // a reassignment in 潜客 is not a self-claim. OR-01: the sales manager needs 'assign' for it.
     $args = [PHP_BINARY, $harness, $db, 'visits', 'assign', '{}', json_encode(['id' => 2, 'real' => true]), json_encode(['ids' => ['2'], 'employee_id' => (string) $AN])];
     exec(implode(' ', array_map('escapeshellarg', $args)) . ' 2>&1');
-    ok('潜客 page reassignment by the manager: claimed = 0 (no auto-release)', (int) $p->query('SELECT assigned_to FROM prospects WHERE id = 2')->fetchColumn() === $AN
+    ok('OR-01: the sales manager (visits_all, no assign) cannot reassign in 潜客', (int) $p->query('SELECT assigned_to FROM prospects WHERE id = 2')->fetchColumn() === $RI);
+    $p->exec("INSERT OR IGNORE INTO role_permissions (role, module) VALUES ('sales_manager', 'assign')");
+    exec(implode(' ', array_map('escapeshellarg', $args)) . ' 2>&1');
+    $p->exec("DELETE FROM role_permissions WHERE role = 'sales_manager' AND module = 'assign'");
+    ok('潜客 page reassignment once assign is ticked: claimed = 0 (no auto-release)', (int) $p->query('SELECT assigned_to FROM prospects WHERE id = 2')->fetchColumn() === $AN
         && (int) $p->query('SELECT claimed FROM prospects WHERE id = 2')->fetchColumn() === 0);
 }
 

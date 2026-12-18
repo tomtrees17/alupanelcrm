@@ -26,7 +26,7 @@ $tab = in_array(input('tab'), Insights::LISTS, true) ? (string) input('tab') : '
 switch ($action) {
     // Export the three lists (the current salesperson filter) for a manager to send to sales (2026-10-28).
     case 'export':
-        if (!insights_sees_all() || !can_export()) {
+        if (!can_export_customer_data()) {   // OR-01: contact data, the boss only
             http_response_code(403);
             flash(t('msg_no_export'), 'error');
             redirect('insights.index');
@@ -92,7 +92,7 @@ switch ($action) {
             'lists' => $lists, 'tab' => $tab, 'computedOn' => $computedOn,
             'recent' => Insights::recent_followups($pdo, array_column($lists[$tab], 'customer_id')),
             'showOwner' => $seesAll, 'canSeeAll' => $seesAll, 'route' => 'insights.index', 'routeParams' => array_filter(['owner' => $owner]),
-            'owners' => $owners, 'owner' => $owner, 'canExport' => $seesAll && can_export(),
+            'owners' => $owners, 'owner' => $owner, 'canExport' => can_export_customer_data(),
         ]);
         break;
 

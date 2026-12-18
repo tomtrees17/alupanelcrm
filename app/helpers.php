@@ -240,28 +240,26 @@ function order_status_class(string $s): string
     ][$s] ?? 'status-draft';
 }
 
-/** Which role acts on an order in its current status (for approval routing). */
+/**
+ * Which role acts on an order in its current status (for approval routing).
+ * OR-01 (owner, 2026-12-18): the approval is taken back — only the general
+ * manager (and admin, always) approves or returns; the sales manager is only
+ * copied. The warehouse stage is unchanged.
+ */
 function order_action_role(string $status): ?string
 {
     return [
-        'pending_sup' => 'sales_manager',   // legacy stage (two-level flow before 2026-11-03); handled like pending_mgr
-        'pending_mgr' => 'sales_manager',
+        'pending_sup' => 'manager',   // legacy stage (two-level flow before 2026-11-03); handled like pending_mgr
+        'pending_mgr' => 'manager',
         'pending_wh'  => 'warehouse',
     ][$status] ?? null;
 }
 
-/**
- * Every role that may act on that stage. Since 2026-11-03 (owner decision) an
- * order needs one approval, the sales manager's; the general manager may
- * approve as a stand-in. The supervisor stage is gone.
- */
+/** Every role that may act on that stage (admin always may, see can_act()). */
 function order_action_roles(string $status): array
 {
     $main = order_action_role($status);
-    if ($main === null) {
-        return [];
-    }
-    return in_array($status, ['pending_sup', 'pending_mgr'], true) ? [$main, 'manager'] : [$main];
+    return $main === null ? [] : [$main];
 }
 
 /** The stage a submitted order enters. */
@@ -270,13 +268,17 @@ function order_first_stage(): string
     return 'pending_mgr';
 }
 
-/** Roles told when an order is approved for shipping (finance for invoicing, the GM for oversight). */
+/**
+ * Roles told (not asked) when an order is approved for shipping or its shipment
+ * is undone: finance for invoicing, the GM for oversight, the sales manager to
+ * know (OR-01: no longer an approver).
+ */
 function order_cc_roles(): array
 {
-    return ['finance_manager', 'finance_assistant', 'manager'];
+    return ['finance_manager', 'finance_assistant', 'manager', 'sales_manager'];
 }
 
-/** "主管 / 销售经理" — who an order is waiting for. */
+/** The role(s) an order is waiting for, e.g. "经理". */
 function order_stage_label(string $status): string
 {
     return implode(' / ', array_map('role_label', order_action_roles($status)));
@@ -311,7 +313,9 @@ function controllable_modules(): array
 /** Non-route view permissions (dashboard widgets, export, etc.), configurable per role. */
 function view_permissions(): array
 {
-    return ['performance', 'export', 'insights_all', 'hr_all', 'ai_usage', 'visits_all', 'visits_import', 'ship_undo'];   // … / 撤回发货 (WH-01)   // 全员销售业绩 / 导出 Excel / 全部客户分析 / 人力档案看全部（不含薪资）/ AI 使用情况
+    // 全员销售业绩 / 导出 Excel / 全部客户分析 / 人力档案看全部（不含薪资）/ AI 使用情况 / 拜访看全部 / 拜访导入 /
+    // 撤回发货 (WH-01) / 分配客户与潜客 (OR-01: granted to no role by default; admin always)
+    return ['performance', 'export', 'insights_all', 'hr_all', 'ai_usage', 'visits_all', 'visits_import', 'ship_undo', 'assign'];
 }
 
 /** All permission keys shown in the 权限设置 matrix. */
@@ -434,10 +438,34 @@ function can_edit_inventory(): bool
     return ($auth->user()['role'] ?? '') === 'warehouse';
 }
 
-/** May the current user export spreadsheets? (configurable 'export' permission). */
+/**
+ * May the current user export spreadsheets? (configurable 'export' permission).
+ * Covers the inventory, finance, bank and yearly-sales exports only; customer
+ * contact data goes through can_export_customer_data().
+ */
 function can_export(): bool
 {
     return can_access('export');
+}
+
+/**
+ * OR-01 (owner, 2026-12-18): exports that carry customer or prospect contact
+ * data (customer list, call lists, visit report) are the boss's alone — the
+ * 'export' permission no longer opens them.
+ */
+function can_export_customer_data(): bool
+{
+    $auth = $GLOBALS['auth'] ?? null;
+    return $auth !== null && $auth->check() && $auth->isAdmin();
+}
+
+/**
+ * OR-01: who may hand out prospects and change an existing customer's owner —
+ * admin, or a role granted 'assign' in 权限设置 (none by default).
+ */
+function can_assign(): bool
+{
+    return can_access('assign');
 }
 
 /** Editable Word export of invoice / delivery order: finance staff + warehouse admin. */

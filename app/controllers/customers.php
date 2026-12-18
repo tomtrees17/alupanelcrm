@@ -66,16 +66,14 @@ switch ($action) {
         break;
 
     case 'export':
-        if (!can_export()) {
+        // OR-01 (owner, 2026-12-18): customer data with phone numbers is the boss's alone;
+        // the 导出 permission no longer opens it.
+        if (!can_export_customer_data()) {
             http_response_code(403);
             flash(t('msg_no_export'), 'error');
             redirect('customers.index');
         }
-        // A salesperson exports only their own customers, like the list shows (owner 2026-11-17:
-        // the 导出 permission had let sales download everyone's customers with phone numbers).
-        $own = sees_only_own();
-        $ex = $pdo->prepare('SELECT * FROM customers WHERE merged_into IS NULL' . ($own ? ' AND owner = ?' : '') . ' ORDER BY id DESC');
-        $ex->execute($own ? [own_name()] : []);
+        $ex = $pdo->query('SELECT * FROM customers WHERE merged_into IS NULL ORDER BY id DESC');
         $rows = [];
         foreach ($ex as $c) {
             $rows[] = [
@@ -152,9 +150,10 @@ switch ($action) {
         break;
 
     case 'edit':
+        // OR-01: an existing customer's owner changes only with 'assign'; others see it read-only.
         view('customers.form', [
             'pageTitle' => t('btn_edit') . ' · ' . t('nav_customers'), 'pageSub' => '', 'customer' => find_customer($pdo, (int) input('id', 0)),
-            'canAssign' => !sees_only_own(),
+            'canAssign' => can_assign(),
             'staff' => assignable_staff($pdo),
         ]);
         break;
@@ -169,8 +168,8 @@ switch ($action) {
         }
         $set = implode(',', array_map(fn($f) => "$f = ?", $fields));
         $after = $data;
-        if (!sees_only_own()) {
-            // Privileged users may (re)assign the owner.
+        if (can_assign()) {
+            // OR-01: (re)assigning the owner needs 'assign' (admin always); anyone else's edit keeps it.
             $after['owner'] = trim((string) input('owner', ''));
             $pdo->prepare("UPDATE customers SET $set, owner = ? WHERE id = ?")
                 ->execute([...array_values($data), $after['owner'], $customer['id']]);

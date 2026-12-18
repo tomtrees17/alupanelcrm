@@ -672,7 +672,7 @@ function approve_order(PDO $pdo, Auth $auth, array $order, string $note): void
         case 'pending_mgr':
             $pdo->prepare('UPDATE orders SET status=?, mgr_note=?, mgr_approver=?, mgr_date=? WHERE id=?')
                 ->execute(['pending_wh', $note, $name, $today, $oid]);
-            audit($pdo, 'orders', 'approve', 'order', $oid, $ono, '销售经理通过 → 待仓库出货' . $noteSuffix);
+            audit($pdo, 'orders', 'approve', 'order', $oid, $ono, '审批通过 → 待仓库出货' . $noteSuffix);
             notify_order_stage($pdo, $order, 'pending_wh');
             // Finance (invoice, collection) and the GM (oversight) are told, not asked.
             foreach (order_cc_roles() as $role) {

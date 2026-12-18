@@ -16,7 +16,7 @@ $cell = fn(int $n, int $total) => $n . ($total ? ' <span class="muted small">(' 
 ?>
 <div class="page-head">
     <h1><?= t('vis_report') ?> · <?= e($week) ?></h1>
-    <a class="btn btn-ghost" href="<?= url('visits.export', ['week' => $week]) ?>"><?= t('vis_export') ?></a>
+    <?php if (!empty($canExport)): ?><a class="btn btn-ghost" href="<?= url('visits.export', ['week' => $week]) ?>"><?= t('vis_export') ?></a><?php endif; ?>
 </div>
 <?php include __DIR__ . '/_nav.php'; ?>
 <div class="inline-form" style="justify-content:flex-start;margin-bottom:12px">

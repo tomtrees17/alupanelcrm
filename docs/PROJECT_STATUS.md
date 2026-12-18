@@ -85,11 +85,11 @@ php -S localhost:8000 -t public
 
 **导航：「客户 / Pelanggan」分组（2026-10-24，用户要求）**：侧边栏原「客户管理」「回访清单」「拜访」三项合为一个「客户」入口；客户、回访清单、拜访三个模块的页面顶部显示同一排页签：客户列表（customers.index，can_access customers）/ 回访清单（insights.index，insights）/ 拜访（visits.*，拜访入口原条件）/ 潜客（visits.prospects，Visits::sees_all）/ 分析（insights.admin，insights_sees_all）。路由与权限判断不变（`customer_tabs()` / `customer_tab_of()` / `customer_home_route()`，渲染在 layout）。入口默认进第一个可见页签；处于拜访方式的销售在手机上（UA 判断）默认进「拜访」。拜访页内的二级标签不再含潜客。
 
-**新增角色（2026-10-24，用户要求）**：finance_assistant(财务助理)、sales_assistant(销售助理)、sales_manager(销售经理)。默认权限由 `roles_v3` 一次性写入（之后以「权限设置」为准）：销售助理 = 客户 / 客户分析 / 漏斗 / 任务 / 订单 / 库存 / 审批 / 人力 / 拜访 + 导入群聊（能看全部订单与客户，替销售录单）；财务助理 = 财务 / 订单 / 客户 / 任务 / 审批 / 人力（无 AI 使用情况、无全员业绩）；销售经理 = 客户分析看全部 / 拜访看全部 + 导入 / 全员业绩 / 导出 / 订单 / 库存等，无财务。**订单审批**：销售经理与主管同级，「待主管审批」两人任一审即可（`order_action_roles()`），通知同时发给两种角色；经理、仓库环节不变。
+**新增角色（2026-10-24，用户要求）**：finance_assistant(财务助理)、sales_assistant(销售助理)、sales_manager(销售经理)。默认权限由 `roles_v3` 一次性写入（之后以「权限设置」为准）：销售助理 = 客户 / 客户分析 / 漏斗 / 任务 / 订单 / 库存 / 审批 / 人力 / 拜访 + 导入群聊（能看全部订单与客户，替销售录单）；财务助理 = 财务 / 订单 / 客户 / 任务 / 审批 / 人力（无 AI 使用情况、无全员业绩）；销售经理 = 客户分析看全部 / 拜访看全部 + 导入 / 全员业绩 / 导出 / 订单 / 库存等，无财务。**订单审批**：销售经理与主管同级，「待主管审批」两人任一审即可（`order_action_roles()`），通知同时发给两种角色；经理、仓库环节不变。（已被 2026-11-03 一级审批与 2026-12-18 OR-01 取代：现在只有总经理与管理员审批，见 6zv。）
 
 **① 模块级权限**（`role_permissions` 表 + `can_access($module)`）
 - bootstrap 载入 `$GLOBALS['permissions']`；前端控制器(`public/index.php`)拦截越权模块、导航按权限隐藏。
-- 可配置模块：customers/pipeline/tasks/finance/orders/inventory/approvals/**audit**；另有视图权限 `performance`(看板全员业绩) 和 `export`(导出 Excel)。
+- 可配置模块：customers/pipeline/tasks/finance/orders/inventory/approvals/**audit**；另有视图权限 `performance`(看板全员业绩) 和 `export`(导出 Excel)，以及后来加的 `insights_all` / `hr_all` / `ai_usage` / `visits_all` / `visits_import` / `ship_undo` / **`assign`**（分配客户与潜客，OR-01，默认不给任何角色）。
 - 默认：sales/supervisor/warehouse/hr/clerk **无 finance**；`export` 默认仅 manager；admin 始终全权。
 - 管理员在 **权限设置(roles.index)** 用「角色×权限」勾选矩阵实时配置。
 - 看板财务卡片(营收/逾期)按 `can_access('finance')` 显示；全员业绩卡按 `can_access('performance')`，无此权限者改看「我的业绩」(仅本人 submitter 的订单)。
@@ -99,7 +99,7 @@ php -S localhost:8000 -t public
 - **销售(sales)**：只看/改**自己的订单**(`orders.submitter == 本人姓名`，列表/详情/计数/看板最近订单均过滤、`find_order` 校验)与**自己的客户**(`customers.owner` 字段，列表/详情过滤，`find_customer` 校验)；下单时客户下拉也只列自己的客户。
 - **客户归属**：`customers.owner` 在新建时记为创建者；管理员/经理可在客户表单的「负责销售」下拉**改派**，客户列表显示归属列；销售本人不可改派。
 
-**④ Excel 导出**（`app/Export.php`，`can_export()`=`can_access('export')`）：库存(inventory.export)、财务报表(finance.export)、客户列表(customers.export) 三个列表页右上「导出 Excel」按钮（仅有 export 权限者可见，动作服务端二次校验）。无依赖生成真 `.xlsx`(ZipArchive 写 OOXML)；服务器无 zip 扩展时自动降级带 BOM 的 CSV。数字列写为数值型。
+**④ Excel 导出**（`app/Export.php`，`can_export()`=`can_access('export')`）：库存(inventory.export)、财务报表(finance.export)、客户列表(customers.export) 三个列表页右上「导出 Excel」按钮（仅有 export 权限者可见，动作服务端二次校验）。**OR-01（2026-12-18）**：含客户 / 潜客联系方式的导出（客户列表、回访清单、拜访周报）改为仅管理员（`can_export_customer_data()`），不再看 export。无依赖生成真 `.xlsx`(ZipArchive 写 OOXML)；服务器无 zip 扩展时自动降级带 BOM 的 CSV。数字列写为数值型。
 
 **③ 线上库自动升级**（`Database::ensureSchema()` + `app_meta` 标记一次性迁移）：自动建/补 role_permissions、加 customers.owner 并按历史订单回填、加 products.reserved、补 performance 与新角色默认权限——均不覆盖管理员后续手动调整。
 
@@ -436,6 +436,15 @@ chown -R www:www data
   - 权限：新视图权限 `ai_usage`（权限矩阵新列），默认只给 finance_manager，老板始终可见（用户 2026-10-22 定）。一次性迁移 `app_meta.perm_ai_usage_v1`，之后管理员的调整不会被覆盖；
   - 内容：今日 / 本月费用与上限；本月按任务列出调用次数（按状态拆开）、tokens、费用、平均耗时、采纳率、改动最多的字段；库存助手单独一栏（数据来自 ai_queries）；月份可切换。
 - **上线**：`git pull`，再打开一次网站，`ensureSchema()` 会建好两张表并授权，不需要改 `.env`。服务器 `config.local.php` 里的 `'ai' => ['driver' => 'claude']` 与新配置用 `array_replace_recursive` 合并，互不影响。
+## 6zv. 审批、客户资料导出、分配权收回 OR-01（2026-12-18）
+
+**卡**：`docs/任务卡-订单审批权收回.md`（当天第二版）。只改这三件事的权限，不改页面流程。
+
+- **订单审批**：`order_action_role('pending_mgr' / 'pending_sup')` = `manager`，`order_action_roles()` 只返回这一个角色；管理员始终可批（`can_act()`）。销售经理仍能看订单（可见范围不变），没有批准 / 退回按钮，直接 POST 被拒（含自己的单）。提交后「待你审批」只发 manager（`notify_order_stage()` 跟着 `order_action_roles()` 走）；`order_cc_roles()` 加 `sales_manager`（批准、撤回发货时知情）。阶段名统一「待审批 / 等审批 / Menunggu persetujuan」（`st_pending_mgr`、`desk_st_pending_mgr`、`hrtodo_at_mgr`；订单详情流程条该格改为「审批」）；批准审计文字改为「审批通过 → 待仓库出货」。「经老板同意后才批」是线下约定，系统只记录是谁批的。已停在待审批的单不迁移；CO 打印的 Approved By 不动。
+- **客户资料导出**：`can_export_customer_data()` = 仅管理员，不再看 `export`：客户列表 `customers.export`、回访清单 `insights.export`、拜访周报 `visits.export`（含潜客电话、地址、地图链接）。非管理员不显示按钮，直接访问 403。库存 / 财务发票 / 银行回款 / 年度销售导出仍按 `can_export()`；发票与送货单 Word、Coretax 导入表不变。
+- **分配权**：新视图权限 `assign`（「分配客户与潜客 / Atur penanggung jawab」，`can_assign()`，默认不给任何角色，管理员始终可用；无需迁移）。潜客分配 `visits.assign` 需要它（仍需能看潜客页 `visits_all`）；`visits_all` 只剩「看全部拜访与全员工作台」。编辑**已有**客户时没有 `assign` 负责人只读，提交的负责人改动被忽略（其余字段照常保存）。不变：新建客户表单选负责人、录单时选销售员与录单新建客户归该销售员、数据整理里管理员专用的批量分配、销售工作台自行认领潜客。
+- **测试**：`tests/assign_permission_test.php`（客户负责人）；roles / notify / dashboard / order_files / visits / desk / insights_view / customer_export_scope 按新规则改写。
+
 ## 6zu. 撤回发货 WH-01（2026-12-18）
 
 **卡**：`docs/任务卡-撤回发货.md`。仓管点错出货、数量错、客户临时取消时，把「确认出货」原样倒回；不是退货流程。
@@ -537,6 +546,7 @@ chown -R www:www data
 
 **新流程**：销售在群里发消息 → 销售助理（Nasya）粘贴识别、存草稿（草稿号即 CO 号）→ 打印 CO 发销售 → 客户确认 → 助理提交 → **销售经理（Ridwan）一道审批** → 仓库出货；财务与总经理（Tania，老板助理）**只抄送不审批**；老板不在链条里，靠看板和审计日志监控。
 
+- **2026-12-18 起由 OR-01 取代**：待审批只由总经理（manager）与管理员批，销售经理改为抄送，见 6zv。以下为当时的做法。
 - `order_first_stage()` = `pending_mgr`；`order_action_roles('pending_mgr')` = `['sales_manager', 'manager']`（总经理可代批）；`pending_sup` 保留为遗留状态，与 `pending_mgr` 同样处理，列表筛选不再显示。一次性迁移 `app_meta order_flow_v2`：线上待主管的单改为待销售经理。销售经理批自己提交的单不受限（用户决定）。
 - 批准时除通知仓库外，`order_cc_roles()`（finance_manager / finance_assistant / manager）收到 `wa_order_approved`（知情，不操作）。
 - 订单详情的流程条改为 销售 → 销售经理 → 仓库；老单走过主管那步的仍显示主管节点。

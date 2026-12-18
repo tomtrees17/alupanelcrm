@@ -85,7 +85,7 @@ $harness = __DIR__ . '/support/run_controller.php';
 if (function_exists('exec') && is_file($harness)) {
     $db = tempnam(sys_get_temp_dir(), 'insview');
     $pdo->exec("INSERT OR REPLACE INTO app_meta (k, v) VALUES ('insights_computed_on', '{$today}')");
-    $pdo->exec("INSERT OR IGNORE INTO role_permissions (role, module) VALUES ('supervisor', 'insights'), ('supervisor', 'insights_all'), ('sales', 'insights'), ('clerk', 'insights')");
+    $pdo->exec("INSERT OR IGNORE INTO role_permissions (role, module) VALUES ('supervisor', 'insights'), ('supervisor', 'insights_all'), ('supervisor', 'export'), ('sales', 'insights'), ('clerk', 'insights')");
     $pdo->exec('VACUUM INTO ' . $pdo->quote($db));
     $run = function (string $ctl, string $action, array $get, array $user, ?array $post = null) use ($db, $harness): string {
         $args = [PHP_BINARY, $harness, $db, $ctl, $action, json_encode($get), json_encode($user)];
@@ -113,7 +113,11 @@ if (function_exists('exec') && is_file($harness)) {
     $hf = $run('insights', 'index', ['tab' => 'a', 'owner' => 'rina'], ['id' => 1, 'name' => 'Admin', 'role' => 'admin']);
     ok('…filter by one salesperson; actions post back with the filter', str_contains($hf, 'Rina Due') && !str_contains($hf, '>Andi') && str_contains($hf, 'name="owner" value="rina"'));
     ok('cards carry an urgency colour', (bool) preg_match('/ins-item ins-lv-(green|orange|red|blue)/', $hm));
-    ok('export button for whoever sees all and may export; not for sales', str_contains($hm, 'r=insights.export') && !str_contains($run('insights', 'index', [], $rina), 'insights.export'));
+    ok('export button for admin; not for sales', str_contains($hm, 'r=insights.export') && !str_contains($run('insights', 'index', [], $rina), 'insights.export'));
+    // OR-01: seeing everyone's list and holding 导出 no longer opens the call-list export.
+    ok('OR-01: no export button for a manager who sees all and holds 导出', !str_contains($run('insights', 'index', ['tab' => 'a'], $sup), 'insights.export'));
+    $xm = (string) shell_exec(implode(' ', array_map('escapeshellarg', [PHP_BINARY, $harness, $db, 'insights', 'export', '{}', json_encode($sup)])) . ' 2>&1');
+    ok('OR-01: export refused to that manager', str_contains($xm, t('msg_no_export')) && !str_starts_with($xm, 'PK'));
     $xl = (string) shell_exec(implode(' ', array_map('escapeshellarg', [PHP_BINARY, $harness, $db, 'insights', 'export', json_encode(['owner' => 'rina']), json_encode(['id' => 1, 'name' => 'Admin', 'role' => 'admin'])])) . ' 2>&1');
     $f = tempnam(sys_get_temp_dir(), 'ix') . '.xlsx';
     file_put_contents($f, substr($xl, 0, (int) strrpos($xl, "\n<!--FLASH:")));

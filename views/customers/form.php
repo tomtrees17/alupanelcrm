@@ -42,6 +42,10 @@ $v = fn(string $k) => e($customer[$k] ?? '');
                     <?php endforeach; ?>
                 </select>
             </div>
+            <?php elseif ($isEdit): ?>
+            <div class="form-group"><label class="form-label"><?= t('owner') ?></label>
+                <input class="form-input" type="text" value="<?= e((string) ($customer['owner'] ?? '')) ?: '—' ?>" readonly disabled>
+            </div>
             <?php endif; ?>
         </div>
         <div class="form-group"><label class="form-label"><?= t('f_note') ?></label><textarea class="form-textarea" name="note"><?= $v('note') ?></textarea></div>

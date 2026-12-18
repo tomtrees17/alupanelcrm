@@ -1,4 +1,4 @@
-<?php /** @var array $rows */ /** @var array $f */ /** @var array $sales */ /** @var array $regions */ /** @var array $categories */ /** @var int $total */ /** @var bool $canRecord */
+<?php /** @var array $rows */ /** @var array $f */ /** @var array $sales */ /** @var array $regions */ /** @var array $categories */ /** @var int $total */ /** @var bool $canRecord */ /** @var bool $canAssign */
 include __DIR__ . '/_helpers.php';
 $self = url('visits.prospects', array_filter($f, fn($x) => $x !== ''));
 ?>
@@ -17,6 +17,7 @@ $self = url('visits.prospects', array_filter($f, fn($x) => $x !== ''));
     </select>
     <button class="btn btn-ghost" type="submit"><?= t('btn_search') ?></button>
 </form>
+<?php if (!empty($canAssign)): ?>
 <form method="post" action="<?= url('visits.assign') ?>">
     <?= Csrf::field() ?><input type="hidden" name="back" value="<?= e($self) ?>">
     <div class="inline-form" style="justify-content:flex-start;margin-bottom:10px">
@@ -27,14 +28,15 @@ $self = url('visits.prospects', array_filter($f, fn($x) => $x !== ''));
         </select>
         <button class="btn btn-primary btn-sm" type="submit"><?= t('vis_assign') ?></button>
     </div>
+<?php endif; ?>
     <div class="card"><div class="table-wrap"><table>
-        <thead><tr><th><input type="checkbox" onclick="this.closest('table').querySelectorAll('input[name=\'ids[]\']').forEach(c => c.checked = this.checked)" aria-label="all"></th>
+        <thead><tr><th><?php if (!empty($canAssign)): ?><input type="checkbox" onclick="this.closest('table').querySelectorAll('input[name=\'ids[]\']').forEach(c => c.checked = this.checked)" aria-label="all"><?php endif; ?></th>
             <th>Nama Perusahaan</th><th>Kategori</th><th>Wilayah</th><th class="right">Skor</th><th>Telepon</th><th><?= t('vis_assignee') ?></th><th><?= t('vis_last_visit') ?></th></tr></thead>
         <tbody>
         <?php if (!$rows): ?><tr><td colspan="8" class="empty"><?= t('vis_no_prospects') ?></td></tr><?php endif; ?>
         <?php foreach ($rows as $p): ?>
             <tr class="<?= (int) $p['is_customer'] === 1 ? 'muted' : '' ?>">
-                <td><?php if ((int) $p['is_customer'] === 0): ?><input type="checkbox" name="ids[]" value="<?= (int) $p['id'] ?>"><?php endif; ?></td>
+                <td><?php if (!empty($canAssign) && (int) $p['is_customer'] === 0): ?><input type="checkbox" name="ids[]" value="<?= (int) $p['id'] ?>"><?php endif; ?></td>
                 <td><strong><?= e($p['name']) ?></strong><?= (int) $p['is_customer'] === 1 ? ' <span class="tag tag-gray">' . t('vis_already_customer') . '</span>' : '' ?><br><span class="muted small"><?= e((string) $p['address']) ?></span></td>
                 <td class="small"><?= e((string) $p['category']) ?></td><td class="small"><?= e((string) $p['region']) ?></td>
                 <td class="right"><?= $p['priority'] !== null ? (int) $p['priority'] : '—' ?></td><td class="small nowrap"><?= e((string) $p['phone']) ?></td>
@@ -44,5 +46,5 @@ $self = url('visits.prospects', array_filter($f, fn($x) => $x !== ''));
         <?php endforeach; ?>
         </tbody>
     </table></div></div>
-</form>
+<?php if (!empty($canAssign)): ?></form><?php endif; ?>
 <p class="muted small"><?= t('vis_prospects_hint') ?></p>

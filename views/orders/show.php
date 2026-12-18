@@ -11,7 +11,7 @@ $steps = [
 if (!empty($order['sup_date']) || $status === 'pending_sup') {
     $steps[] = ['key' => 'sup', 'label' => t('supervisor'), 'who' => $order['sup_approver'], 'note' => $order['sup_note'], 'date' => $order['sup_date']];
 }
-$steps[] = ['key' => 'mgr', 'label' => role_label('sales_manager'), 'who' => $order['mgr_approver'], 'note' => $order['mgr_note'], 'date' => $order['mgr_date']];
+$steps[] = ['key' => 'mgr', 'label' => t('approval_by'), 'who' => $order['mgr_approver'], 'note' => $order['mgr_note'], 'date' => $order['mgr_date']];
 $steps[] = ['key' => 'wh', 'label' => t('warehouse'), 'who' => $order['wh_approver'], 'note' => $order['wh_note'], 'date' => $order['wh_date']];
 $activeMap = ['pending_sup' => 'mgr', 'pending_mgr' => 'mgr', 'pending_wh' => 'wh'];
 $rejStage = null;

@@ -271,6 +271,12 @@ switch ($action) {
     case 'report':
     case 'export':
         $requireAll();
+        if ($action === 'export' && !can_export_customer_data()) {
+            // OR-01: the visit sheet carries phone numbers, addresses and map links — the boss only.
+            http_response_code(403);
+            flash(t('msg_no_export'), 'error');
+            redirect('visits.report', array_filter(['week' => (string) input('week', '')]));
+        }
         [$week, $from, $to] = $weekParam();
         $rows = array_reverse(Visits::fetch($pdo, $from, $to));
         usort($rows, fn($a, $b) => [$a['sales'], $a['visited_at'], $a['id']] <=> [$b['sales'], $b['visited_at'], $b['id']]);
@@ -288,6 +294,7 @@ switch ($action) {
         $dg = $pdo->prepare('SELECT * FROM visit_digests WHERE week = ? ORDER BY id DESC LIMIT 1');
         $dg->execute([$week]);
         view('visits.report', ['pageTitle' => t('vis_report'), 'pageSub' => $week, 'week' => $week, 'from' => $from, 'to' => $to, 'summary' => $summary, 'count' => count($rows), 'canRecord' => $canRecord,
+            'canExport' => can_export_customer_data(),
             'canImport' => $canImport, 'newProspects' => $newProspects, 'digest' => $dg->fetch() ?: null, 'aiOn' => AiTask::enabled($config)]);
         break;
 
@@ -343,15 +350,22 @@ switch ($action) {
             . ' ORDER BY p.is_customer, p.priority DESC, p.name LIMIT 500');
         $st->execute($args);
         view('visits.prospects', ['pageTitle' => t('vis_prospects'), 'pageSub' => '', 'rows' => $st->fetchAll(), 'f' => $f, 'sales' => $sales(), 'canRecord' => $canRecord, 'canImport' => $canImport,
+            'canAssign' => can_assign(),
             'regions' => $pdo->query("SELECT DISTINCT region FROM prospects WHERE region IS NOT NULL ORDER BY region")->fetchAll(PDO::FETCH_COLUMN),
             'categories' => $pdo->query("SELECT DISTINCT category FROM prospects WHERE category IS NOT NULL ORDER BY category")->fetchAll(PDO::FETCH_COLUMN),
             'total' => (int) $pdo->query('SELECT COUNT(*) FROM prospects WHERE merged_into IS NULL')->fetchColumn()]);
         break;
 
-    // Management assigns prospects to a salesperson in one go (owner decision).
+    // Prospects are handed out in one go — OR-01 (owner, 2026-12-18): only the boss or a role
+    // granted 'assign'; seeing all visits (visits_all) no longer carries this.
     case 'assign':
         Csrf::verify();
         $requireAll();
+        if (!can_assign()) {
+            http_response_code(403);
+            flash(t('msg_no_assign'), 'error');
+            redirect('visits.prospects');
+        }
         $ids = array_values(array_filter(array_map('intval', (array) input('ids', []))));
         $to = (int) input('employee_id', 0);
         $back = (string) input('back', '');

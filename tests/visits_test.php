@@ -195,7 +195,11 @@ if (function_exists('exec') && is_file($harness)) {
     $week = Visits::week_of($T);
     [$h] = $run('report', $tania, ['week' => $week]);
     ok('report: per salesperson, Order column', str_contains($h, 'Ridwan Saputra') && str_contains($h, '>Order<'));
-    $raw = (string) shell_exec($cmd('export', $tania, ['week' => $week], null, []));
+    // OR-01: the visit sheet carries phones, addresses and map links — admin only, even for visits_all.
+    ok('OR-01: no export button on the report for the GM; admin has it', !str_contains($h, 'visits.export') && str_contains($run('report', $admin, ['week' => $week])[0], 'visits.export'));
+    $xm = (string) shell_exec($cmd('export', $tania, ['week' => $week], null, []));
+    ok('OR-01: export refused to the GM (visits_all)', str_contains($xm, t('msg_no_export')) && !str_starts_with($xm, 'PK'));
+    $raw = (string) shell_exec($cmd('export', $admin, ['week' => $week], null, []));
     $bin = substr($raw, 0, (int) strrpos($raw, "\n<!--FLASH:"));
     $f = tempnam(sys_get_temp_dir(), 'xl') . '.xlsx';
     file_put_contents($f, $bin);
@@ -215,6 +219,14 @@ if (function_exists('exec') && is_file($harness)) {
     [, $fl] = $run('assign', $ridwan, [], ['ids' => [$mitra], 'employee_id' => $ridwan['employee_id']]);
     ok('sales cannot assign', $isErr($fl, t('vis_msg_managers_only')));
     $nusa = (int) $q()->query("SELECT id FROM prospects WHERE name = 'Nusa Alumunium'")->fetchColumn();
+    // OR-01: visits_all no longer carries the right to hand out prospects; 'assign' does (none by default).
+    [$h] = $run('prospects', $tania);
+    ok('OR-01: GM without assign sees the prospect list but no assign form', str_contains($h, 'Nusa Alumunium') && !str_contains($h, 'visits.assign') && !str_contains($h, 'name="ids[]"'));
+    [, $fl] = $run('assign', $tania, [], ['ids' => [$nusa], 'employee_id' => $angga['employee_id']]);
+    ok('OR-01: GM without assign is refused, nothing changes', $isErr($fl, t('msg_no_assign')) && $q()->query("SELECT assigned_to FROM prospects WHERE id = {$nusa}")->fetchColumn() === null);
+    $q()->exec("INSERT INTO role_permissions (role, module) VALUES ('manager', 'assign')");
+    [$h] = $run('prospects', $tania);
+    ok('OR-01: once assign is ticked for the role, the assign form shows', str_contains($h, 'visits.assign') && str_contains($h, 'name="ids[]"'));
     $run('assign', $tania, [], ['ids' => [$nusa, $karya], 'employee_id' => $angga['employee_id']]);
     ok('manager assigns in one go (an already-customer row is skipped by the page, still allowed here)', (int) $q()->query("SELECT assigned_to FROM prospects WHERE id = {$nusa}")->fetchColumn() === $angga['employee_id']
         && str_contains((string) $q()->query("SELECT GROUP_CONCAT(detail, ' | ') FROM audit_log WHERE action = 'assign'")->fetchColumn(), 'prospects.assigned_to: (空) → '));

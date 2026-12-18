@@ -106,7 +106,7 @@ $_SESSION['lang'] = 'zh';
 // 9) Stage routing must follow the same map as the permission check, or the
 //    person who is told is not the person who is allowed to act.
 $roleOk = true;
-foreach (['pending_sup' => 'sales_manager', 'pending_mgr' => 'sales_manager', 'pending_wh' => 'warehouse'] as $status => $role) {
+foreach (['pending_sup' => 'manager', 'pending_mgr' => 'manager', 'pending_wh' => 'warehouse'] as $status => $role) {   // OR-01: the GM approves
     if (order_action_role($status) !== $role) {
         $roleOk = false;
     }
@@ -119,7 +119,7 @@ $pdo->prepare("INSERT INTO users (name,email,password_hash,role,phone,lang) VALU
 $ridwan = (int) $pdo->lastInsertId();
 notify_order_stage($pdo, $order, 'pending_mgr');
 $got = $pdo->query("SELECT user_id FROM notifications ORDER BY user_id")->fetchAll(PDO::FETCH_COLUMN);
-ok('the sales manager and the GM (stand-in) are notified, the supervisor is not', $got == [$boss, $ridwan], json_encode($got));
+ok('OR-01: the GM is asked; the sales manager and the supervisor are not', $got == [$boss], json_encode($got));
 ok('approved status notifies nobody', (function () use ($pdo, $order) {
     $before = (int) $pdo->query('SELECT COUNT(*) FROM notifications')->fetchColumn();
     notify_order_stage($pdo, $order, 'approved');
