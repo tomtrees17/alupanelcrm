@@ -31,13 +31,16 @@ if (can_access('approvals')) {
     }
 }
 $initial = mb_substr($user['name'] ?? '?', 0, 1);
+// UI-01: the account's screen font size ('' for the standard size: the page is unchanged).
+$fsCur = FontSize::of($user);
+$fsClass = FontSize::html_class($user);
 
 // Title: explicit override (dynamic names) else route-based translation.
 $title = $pageTitle ?? (I18N[$lang]['page_' . $module] ?? $cfg['app_name']);
 $sub   = $pageSub ?? (I18N[$lang]['sub_' . $module] ?? '');
 ?>
 <!DOCTYPE html>
-<html lang="<?= $lang === 'id' ? 'id' : 'zh-CN' ?>">
+<html lang="<?= $lang === 'id' ? 'id' : 'zh-CN' ?>"<?= $fsClass !== '' ? ' class="' . e($fsClass) . '"' : '' ?>>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -98,6 +101,13 @@ $sub   = $pageSub ?? (I18N[$lang]['sub_' . $module] ?? '');
                     <a class="user-logout" href="<?= url('auth.logout') ?>"><?= t('logout') ?></a>
                 </div>
             </div>
+            <form class="fs-toggle" method="post" action="<?= url('account.font_size') ?>" aria-label="<?= e(t('fs_label')) ?>">
+                <?= Csrf::field() ?>
+                <span class="fs-label"><?= t('fs_label') ?></span>
+                <span class="fs-seg">
+                    <?php foreach (array_keys(FontSize::SIZES) as $fs): ?><button class="fs-btn<?= $fsCur === $fs ? ' active' : '' ?>" type="submit" name="size" value="<?= e($fs) ?>" aria-pressed="<?= $fsCur === $fs ? 'true' : 'false' ?>"><?= e(FontSize::label($fs)) ?></button><?php endforeach; ?>
+                </span>
+            </form>
         </div>
     </aside>
 

@@ -436,6 +436,35 @@ chown -R www:www data
   - 权限：新视图权限 `ai_usage`（权限矩阵新列），默认只给 finance_manager，老板始终可见（用户 2026-10-22 定）。一次性迁移 `app_meta.perm_ai_usage_v1`，之后管理员的调整不会被覆盖；
   - 内容：今日 / 本月费用与上限；本月按任务列出调用次数（按状态拆开）、tokens、费用、平均耗时、采纳率、改动最多的字段；库存助手单独一栏（数据来自 ai_queries）；月份可切换。
 - **上线**：`git pull`，再打开一次网站，`ensureSchema()` 会建好两张表并授权，不需要改 `.env`。服务器 `config.local.php` 里的 `'ai' => ['driver' => 'claude']` 与新配置用 `array_replace_recursive` 合并，互不影响。
+## 6zw. 字号可调 + 连续审批 UI-01（2026-12-22）
+
+**卡**：`docs/任务卡-字号与连续审批.md`。只加不改：现有 CSS 规则、权限、审批流程、仓库 / 财务 / 销售页面都没动。
+
+- **字号**（`app/FontSize.php`）：`users.font_size` = `std`（默认）/ `lg` / `xl`，`ensure_schema()` 给已上线库补列。侧边栏底部个人信息下「字号 标准 / 大 / 特大」（`views/layout.php` 里的 `form.fs-toggle`，POST `account.font_size`，CSRF，改动写审计 `account/update`「字号: 标准 → 大」，回到原页面）。
+  - 实现：`<html>` 加 `fs-lg` / `fs-xl` 类，`app.css` 末尾的 `@media screen` 里给 `.sidebar` / `.topbar` / `.content` 加 `zoom` 1.142857（14→16px）/ 1.285714（14→18px）。外壳 `.app`（100vh）不缩放。
+  - 补丁：手机上 `.combo-list` 的 `min-width` 按倍数修正；≥769px 时大号按钮文字不换行；批量列表的数字、时间列 `td.nw` 不换行。
+  - 不改的地方：标准 = 不加类，页面显示与之前相同（只是侧边栏底部多了字号按钮）；打印模板（`views/print/*`，只引 `print.css`）没有字号类，也不受 `zoom` 影响。
+  - 为什么用 zoom：`app.css` 有 139 处 px 字号，视图里还有内联 px，换 rem 要大改，属于卡里第 1 种「先停下来问」，所以没走。Chrome 已验证；Safari / Firefox 也支持 `zoom`，没有逐一实机看。
+- **连续审批**（`app/ApprovalQueue.php`，订单在 `orders.php`，申请在 `approvals.php`）。
+  - 范围：
+    - 订单：`pending_mgr` / 遗留 `pending_sup`，审批人 = `order_action_roles()` + 管理员；
+    - 申请：只管 `pending_mgr`，审批人 = manager（不含本人申请）+ 管理员。`pending_hr` / `pending_fin` 属于人事、财务环节，不在范围内。
+  - 详情页：`views/queue/_nav.php` 显示「待审批 n / N · 上一单 · 下一单 · 回列表」（`aq_go`）。
+    - 通过 / 退回后，`aq_order_continue()` / `aq_request_continue()` 重新查询队列，打开下一张（按 id 从新到旧，到头绕回）。
+    - 没有了就回待审批列表，提示 `aq_all_done`。
+    - 动作失败（状态没变）时停在本页。
+  - 批量（只在状态筛选 = 待审批、且当前人是审批人时出现）：
+    - 列表页 `_batch_list.php`：勾选、全选、「批量通过」；
+    - `batch_confirm`：确认页，列出所选并给出合计张数 / 合计金额，已不在待审批的标出并跳过；
+    - `batch_approve`：`ApprovalQueue::run()` 每张开 `BEGIN IMMEDIATE`，重新读一遍，确认仍在待审批后调用原有的 `approve_order()` / `approve_request()`，失败不影响其他张；
+    - `batch_result`：显示成功 / 失败数和原因。
+  - 权限：非审批人看不到勾选，直接访问 `aq_go` / `batch_*` 一律 403（`ApprovalQueue::refuse()`）。不做批量退回。
+  - 通知：与逐张单批完全一样，不合并。订单每张给仓库 1 条，再加 `order_cc_roles()` 抄送（不含批准人）。按 12-22 正式库账号，管理员批一张 6 条，tania 批一张 5 条。申请每张 1 条。这些角色在正式库里都没有手机号，通知全部是 skipped。
+- **已知（原有，未改）**：
+  - 单张审批的 UPDATE 不带状态条件，批量版另在事务内做了确认；
+  - 手机上任务提醒页标准字号下就横向超宽，原因是 `views/tasks/index.php` 内联 `grid-template-columns: 1fr 300px`。
+- **测试**：`tests/ui01_test.php`（38 项）。`desk_orders_test` 里「只读页没有 POST 表单」的断言改为先去掉侧边栏字号表单再判断。
+
 ## 6zv. 审批、客户资料导出、分配权收回 OR-01（2026-12-18）
 
 **卡**：`docs/任务卡-订单审批权收回.md`（当天第二版）。只改这三件事的权限，不改页面流程。

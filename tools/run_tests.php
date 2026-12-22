@@ -49,6 +49,8 @@ require_once __DIR__ . '/../app/BossAlerts.php';
 require __DIR__ . '/../app/SalesHistory.php';
 require __DIR__ . '/../app/CoNumbers.php';
 require __DIR__ . '/../app/OrderParse.php';
+require_once __DIR__ . '/../app/FontSize.php';
+require_once __DIR__ . '/../app/ApprovalQueue.php';
 
 $_SESSION = [];
 $_SERVER['REMOTE_ADDR'] = '203.0.113.9';

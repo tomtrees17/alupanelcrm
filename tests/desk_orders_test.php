@@ -174,6 +174,9 @@ if (function_exists('exec') && is_file($harness)) {
     ok('brief: 逾期未收 links to the customer\'s receivables', str_contains($br, 'r=desk.customer&amp;id=1') || str_contains($br, 'r=desk.customer&id=1'));
     [$mo] = $run(4, 'desk', 'orders', ['emp' => $RI]);
     [$mc] = $run(4, 'desk', 'customer', ['id' => 1]);
+    // The sidebar's own 字号 switch (UI-01, every page, the viewer's own setting) is not a page action.
+    $noFs = fn(string $h) => (string) preg_replace('/<form class="fs-toggle".*?<\/form>/s', '', $h);
+    [$mo, $mc] = [$noFs($mo), $noFs($mc)];
     ok('ACCEPTANCE: the manager switched to rian sees the same, read-only, no extra buttons', str_contains($mo, 'Harga 4mm salah, cek lagi') && str_contains($mo, sprintf($zh('desk_viewing'), 'rian'))
         && !preg_match('/method="post"/i', $mo) && !preg_match('/method="post"/i', $mc) && str_contains($mc, 'INV-1106'));
     // The existing orders list matches the salesperson exactly; this card matches LOWER(TRIM()).

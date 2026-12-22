@@ -21,6 +21,9 @@
     <?php endforeach; ?>
 </div>
 
+<?php if (!empty($batchMode)): ?>
+<?php include __DIR__ . '/_batch_list.php'; ?>
+<?php else: ?>
 <div class="card"><div class="table-wrap"><table>
     <thead><tr>
         <th><?= t('th_req_no') ?></th><th><?= t('th_type') ?></th><th><?= t('applicant') ?></th>
@@ -42,4 +45,5 @@
     <?php endforeach; ?>
     </tbody>
 </table></div></div>
+<?php endif; ?>
 <?= pager('approvals.index', ['type' => $typeFilter, 'status' => $statusFilter], $pg) ?>

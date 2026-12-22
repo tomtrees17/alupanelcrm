@@ -43,9 +43,15 @@ switch ($action) {
         foreach ($countRows as $r) {
             $counts[$r['status']] = (int) $r['c'];
         }
+        $rows = $stmt->fetchAll();
+        // UI-01: the manager-stage list, for whoever approves that stage, gets tick boxes,
+        // 批量通过 and the figures the decision needs. Everyone else sees the list as before.
+        $batchMode = $statusFilter === 'pending_mgr' && ApprovalQueue::can_orders($auth);
         view('orders.index', [
-            'orders' => $stmt->fetchAll(), 'counts' => $counts, 'statusFilter' => $statusFilter,
+            'orders' => $rows, 'counts' => $counts, 'statusFilter' => $statusFilter,
             'q' => $q, 'pg' => $pg,
+            'batchMode' => $batchMode,
+            'batchRows' => $batchMode ? ApprovalQueue::order_rows($pdo, array_map('intval', array_column($rows, 'id'))) : [],
         ]);
         break;
 
@@ -72,6 +78,7 @@ switch ($action) {
             'order' => $order, 'items' => $items->fetchAll(), 'totals' => $totals,
             'invoice' => $invoice, 'deliveryId' => $deliveryId, 'shots' => OrderFiles::list($pdo, (int) $order['id']),
             'canUnship' => $order['status'] === 'approved' && can_ship_undo($auth), 'unships' => unship_history($pdo, (int) $order['id']),
+            'queueNav' => aq_order_nav($pdo, $auth, $order),
         ]);
         break;
 
@@ -132,7 +139,9 @@ switch ($action) {
     case 'approve':
         Csrf::verify();
         $order = find_order($pdo, (int) input('id', 0));
+        $flashFrom = count($_SESSION['flash'] ?? []);
         approve_order($pdo, $auth, $order, trim((string) input('note', '')));
+        aq_order_continue($pdo, $auth, $order, $flashFrom);   // UI-01: manager stage → straight to the next one
         redirect('orders.show', ['id' => $order['id']]);
         break;
 
@@ -217,7 +226,9 @@ switch ($action) {
     case 'reject':
         Csrf::verify();
         $order = find_order($pdo, (int) input('id', 0));
+        $flashFrom = count($_SESSION['flash'] ?? []);
         reject_order($pdo, $auth, $order, trim((string) input('note', '')));
+        aq_order_continue($pdo, $auth, $order, $flashFrom);   // UI-01: manager stage → straight to the next one
         redirect('orders.show', ['id' => $order['id']]);
         break;
 
@@ -364,9 +375,124 @@ switch ($action) {
         redirect('orders.show', ['id' => $order['id']]);
         break;
 
+    // ── UI-01 连续审批 (manager stage only; the warehouse step is unchanged) ──
+
+    case 'aq_go':
+        // 上一单 / 下一单, worked out when clicked: what someone else handled meanwhile is skipped.
+        if (!ApprovalQueue::can_orders($auth)) {
+            ApprovalQueue::refuse('orders.index');
+        }
+        $to = ApprovalQueue::step(ApprovalQueue::order_ids($pdo), (int) input('from', 0), input('dir') === 'prev' ? 'prev' : 'next');
+        if ($to === null) {
+            flash(t('aq_all_done'));
+            redirect('orders.index', ['status' => 'pending_mgr']);
+        }
+        redirect('orders.show', ['id' => $to]);
+        break;
+
+    case 'batch_confirm':
+        // The ticked orders and their totals, on a page of its own; nothing is changed here.
+        Csrf::verify();
+        if (!ApprovalQueue::can_orders($auth)) {
+            ApprovalQueue::refuse('orders.index');
+        }
+        $ids = ApprovalQueue::clean_ids($_POST['ids'] ?? []);
+        if (!$ids) {
+            flash(t('aq_none_selected'), 'error');
+            redirect('orders.index', ['status' => 'pending_mgr']);
+        }
+        view('orders.batch_confirm', [
+            'pageTitle' => t('aq_confirm_title'), 'pageSub' => t('page_orders'),
+            'rows' => ApprovalQueue::order_rows($pdo, $ids),
+        ]);
+        break;
+
+    case 'batch_approve':
+        // One by one through approve_order(): same checks, one audit line and the same
+        // notifications per order. One failing (handled by someone else, stock short,
+        // no permission) does not stop the others.
+        Csrf::verify();
+        if (!ApprovalQueue::can_orders($auth)) {
+            ApprovalQueue::refuse('orders.index');
+        }
+        $load = function (int $id) use ($pdo): ?array {
+            $st = $pdo->prepare('SELECT * FROM orders WHERE id = ?');
+            $st->execute([$id]);
+            return $st->fetch() ?: null;
+        };
+        $_SESSION['aq_result']['orders'] = ApprovalQueue::run(
+            $pdo,
+            (array) ($_POST['ids'] ?? []),
+            $load,
+            fn(array $o): string => in_array($o['status'], ApprovalQueue::ORDER_STAGES, true) ? '' : ApprovalQueue::order_state_reason($o),
+            fn(array $o) => approve_order($pdo, $auth, $o, ''),
+            fn(array $before, array $after): bool => $after['status'] === 'pending_wh',
+            fn(array $o): string => trim($o['order_no'] . ' · ' . $o['customer_name'], ' ·')
+        );
+        redirect('orders.batch_result');
+        break;
+
+    case 'batch_result':
+        if (!ApprovalQueue::can_orders($auth)) {
+            ApprovalQueue::refuse('orders.index');
+        }
+        view('queue.result', [
+            'pageTitle' => t('aq_result_title'), 'pageSub' => t('page_orders'),
+            'results' => $_SESSION['aq_result']['orders'] ?? null, 'showRoute' => 'orders.show',
+            'listUrl' => url('orders.index', ['status' => 'pending_mgr']), 'left' => count(ApprovalQueue::order_ids($pdo)),
+        ]);
+        break;
+
     default:
         http_response_code(404);
         echo 'Not found';
+}
+
+/**
+ * UI-01: 待审批 3 / 7 with 上一单 / 下一单 / 回列表 — on an order at the manager
+ * stage, for whoever approves that stage. Null otherwise (the page is unchanged).
+ */
+function aq_order_nav(PDO $pdo, object $auth, array $order): ?array
+{
+    if (!in_array($order['status'], ApprovalQueue::ORDER_STAGES, true) || !ApprovalQueue::can_orders($auth)) {
+        return null;
+    }
+    $pos = ApprovalQueue::position(ApprovalQueue::order_ids($pdo), (int) $order['id']);
+    if ($pos === null) {
+        return null;
+    }
+    return $pos + [
+        'prev' => url('orders.aq_go', ['from' => (int) $order['id'], 'dir' => 'prev']),
+        'next' => url('orders.aq_go', ['from' => (int) $order['id'], 'dir' => 'next']),
+        'list' => url('orders.index', ['status' => 'pending_mgr']),
+    ];
+}
+
+/**
+ * UI-01: after 通过 / 退回 at the manager stage, open the next order waiting
+ * (queried now, so what others handled is skipped); none left → the list with
+ * 已全部处理. When the step did not go through (e.g. stock short) the approver
+ * stays on this order to read why. Other stages return as before.
+ */
+function aq_order_continue(PDO $pdo, object $auth, array $before, int $flashFrom): void
+{
+    if (!in_array($before['status'], ApprovalQueue::ORDER_STAGES, true) || !ApprovalQueue::can_orders($auth)) {
+        return;
+    }
+    $st = $pdo->prepare('SELECT status FROM orders WHERE id = ?');
+    $st->execute([(int) $before['id']]);
+    $now = $st->fetchColumn();
+    if ($now !== false && in_array((string) $now, ApprovalQueue::ORDER_STAGES, true)) {
+        return;
+    }
+    // The next page shows another order: say which one the message is about.
+    ApprovalQueue::prefix_flash($flashFrom, (string) $before['order_no']);
+    $next = ApprovalQueue::step(ApprovalQueue::order_ids($pdo), (int) $before['id'], 'next');
+    if ($next !== null) {
+        redirect('orders.show', ['id' => $next]);
+    }
+    flash(t('aq_all_done'));
+    redirect('orders.index', ['status' => 'pending_mgr']);
 }
 
 /** Customer dropdown for the order form (sales: own customers only). */

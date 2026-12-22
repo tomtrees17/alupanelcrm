@@ -52,9 +52,14 @@ switch ($action) {
             $counts[$r['status']] = (int) $r['c'];
         }
 
+        $rows = $stmt->fetchAll();
+        // UI-01: the manager-stage list, for its approver, gets tick boxes and 批量通过.
+        $batchMode = $statusFilter === ApprovalQueue::REQUEST_STAGE && ApprovalQueue::can_requests($auth);
         view('approvals.index', [
-            'requests' => $stmt->fetchAll(), 'counts' => $counts,
+            'requests' => $rows, 'counts' => $counts,
             'typeFilter' => $typeFilter, 'statusFilter' => $statusFilter, 'pg' => $pg,
+            'batchMode' => $batchMode,
+            'batchRows' => $batchMode ? ApprovalQueue::request_rows($pdo, array_map('intval', array_column($rows, 'id'))) : [],
         ]);
         break;
 
@@ -64,6 +69,7 @@ switch ($action) {
             'pageTitle' => $req['req_no'], 'pageSub' => request_type_label($req['type']),
             'req' => $req, 'refLink' => resolve_ref_link($pdo, (string) ($req['ref_no'] ?? '')),
             'files' => request_files($pdo, (int) $req['id']),
+            'queueNav' => aq_request_nav($pdo, $auth, $req),
         ]);
         break;
 
@@ -180,14 +186,18 @@ switch ($action) {
     case 'approve':
         Csrf::verify();
         $req = find_request($pdo, (int) input('id', 0));
+        $flashFrom = count($_SESSION['flash'] ?? []);
         approve_request($pdo, $auth, $req, trim((string) input('note', '')));
+        aq_request_continue($pdo, $auth, $req, $flashFrom);   // UI-01: manager stage → straight to the next one
         redirect('approvals.show', ['id' => $req['id']]);
         break;
 
     case 'reject':
         Csrf::verify();
         $req = find_request($pdo, (int) input('id', 0));
+        $flashFrom = count($_SESSION['flash'] ?? []);
         reject_request($pdo, $auth, $req, trim((string) input('note', '')));
+        aq_request_continue($pdo, $auth, $req, $flashFrom);   // UI-01: manager stage → straight to the next one
         redirect('approvals.show', ['id' => $req['id']]);
         break;
 
@@ -212,9 +222,113 @@ switch ($action) {
         redirect('approvals.index');
         break;
 
+    // ── UI-01 连续审批 (manager stage only; HR's and finance's steps are unchanged) ──
+
+    case 'aq_go':
+        if (!ApprovalQueue::can_requests($auth)) {
+            ApprovalQueue::refuse('approvals.index');
+        }
+        $to = ApprovalQueue::step(ApprovalQueue::request_ids($pdo, $auth), (int) input('from', 0), input('dir') === 'prev' ? 'prev' : 'next');
+        if ($to === null) {
+            flash(t('aq_all_done'));
+            redirect('approvals.index', ['status' => ApprovalQueue::REQUEST_STAGE]);
+        }
+        redirect('approvals.show', ['id' => $to]);
+        break;
+
+    case 'batch_confirm':
+        Csrf::verify();
+        if (!ApprovalQueue::can_requests($auth)) {
+            ApprovalQueue::refuse('approvals.index');
+        }
+        $ids = ApprovalQueue::clean_ids($_POST['ids'] ?? []);
+        if (!$ids) {
+            flash(t('aq_none_selected'), 'error');
+            redirect('approvals.index', ['status' => ApprovalQueue::REQUEST_STAGE]);
+        }
+        view('approvals.batch_confirm', [
+            'pageTitle' => t('aq_confirm_title'), 'pageSub' => t('page_approvals'),
+            'rows' => ApprovalQueue::request_rows($pdo, $ids),
+        ]);
+        break;
+
+    case 'batch_approve':
+        // One by one through approve_request(): its own permission check (never one's
+        // own request), one audit line and the same notification per request.
+        Csrf::verify();
+        if (!ApprovalQueue::can_requests($auth)) {
+            ApprovalQueue::refuse('approvals.index');
+        }
+        $load = function (int $id) use ($pdo): ?array {
+            $st = $pdo->prepare('SELECT * FROM admin_requests WHERE id = ?');
+            $st->execute([$id]);
+            return $st->fetch() ?: null;
+        };
+        $_SESSION['aq_result']['requests'] = ApprovalQueue::run(
+            $pdo,
+            (array) ($_POST['ids'] ?? []),
+            $load,
+            fn(array $r): string => $r['status'] === ApprovalQueue::REQUEST_STAGE ? '' : ApprovalQueue::request_state_reason($r),
+            fn(array $r) => approve_request($pdo, $auth, $r, ''),
+            fn(array $before, array $after): bool => in_array($after['status'], ['pending_fin', 'approved'], true),
+            fn(array $r): string => $r['req_no'] . ' · ' . request_type_label((string) $r['type']) . ' · ' . $r['applicant']
+        );
+        redirect('approvals.batch_result');
+        break;
+
+    case 'batch_result':
+        if (!ApprovalQueue::can_requests($auth)) {
+            ApprovalQueue::refuse('approvals.index');
+        }
+        view('queue.result', [
+            'pageTitle' => t('aq_result_title'), 'pageSub' => t('page_approvals'),
+            'results' => $_SESSION['aq_result']['requests'] ?? null, 'showRoute' => 'approvals.show',
+            'listUrl' => url('approvals.index', ['status' => ApprovalQueue::REQUEST_STAGE]),
+            'left' => count(ApprovalQueue::request_ids($pdo, $auth)),
+        ]);
+        break;
+
     default:
         http_response_code(404);
         echo 'Not found';
+}
+
+/** UI-01: 待审批 3 / 7 bar on a request waiting for this approver at the manager stage. */
+function aq_request_nav(PDO $pdo, object $auth, array $req): ?array
+{
+    if ($req['status'] !== ApprovalQueue::REQUEST_STAGE || !ApprovalQueue::can_requests($auth)) {
+        return null;
+    }
+    $pos = ApprovalQueue::position(ApprovalQueue::request_ids($pdo, $auth), (int) $req['id']);
+    if ($pos === null) {
+        return null;
+    }
+    return $pos + [
+        'prev' => url('approvals.aq_go', ['from' => (int) $req['id'], 'dir' => 'prev']),
+        'next' => url('approvals.aq_go', ['from' => (int) $req['id'], 'dir' => 'next']),
+        'list' => url('approvals.index', ['status' => ApprovalQueue::REQUEST_STAGE]),
+    ];
+}
+
+/** UI-01: after 通过 / 退回 at the manager stage open the next request waiting, or the list when none. */
+function aq_request_continue(PDO $pdo, object $auth, array $before, int $flashFrom): void
+{
+    if ($before['status'] !== ApprovalQueue::REQUEST_STAGE || !ApprovalQueue::can_requests($auth)) {
+        return;
+    }
+    $st = $pdo->prepare('SELECT status FROM admin_requests WHERE id = ?');
+    $st->execute([(int) $before['id']]);
+    $now = $st->fetchColumn();
+    if ($now !== false && (string) $now === ApprovalQueue::REQUEST_STAGE) {
+        return;   // did not go through: stay and read why
+    }
+    ApprovalQueue::prefix_flash($flashFrom, (string) $before['req_no']);
+    $next = ApprovalQueue::step(ApprovalQueue::request_ids($pdo, $auth), (int) $before['id'], 'next');
+    if ($next !== null) {
+        redirect('approvals.show', ['id' => $next]);
+    }
+    flash(t('aq_all_done'));
+    redirect('approvals.index', ['status' => ApprovalQueue::REQUEST_STAGE]);
 }
 
 /**

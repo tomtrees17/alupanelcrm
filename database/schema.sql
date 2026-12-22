@@ -16,6 +16,7 @@ CREATE TABLE users (
     signature_path TEXT,                             -- signature image (data/signatures/, private) printed on the CO
     invoice_signature_path TEXT,                     -- second image for invoices (e.g. signature + company stamp), signer only
     active        INTEGER NOT NULL DEFAULT 1,        -- 0 = deactivated on resignation; login refused, never deleted
+    font_size     TEXT    NOT NULL DEFAULT 'std',    -- screen font size std|lg|xl (UI-01), per account
     created_at    TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
 

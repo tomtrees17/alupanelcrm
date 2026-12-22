@@ -1,4 +1,4 @@
-<?php /** @var array $orders */ /** @var array $counts */ /** @var string $statusFilter */ /** @var string $q */ /** @var array $pg */ ?>
+<?php /** @var array $orders */ /** @var array $counts */ /** @var string $statusFilter */ /** @var string $q */ /** @var array $pg */ /** @var bool $batchMode UI-01 */ ?>
 <div class="page-head">
     <h1><?= t('page_orders') ?></h1>
     <div class="head-actions">
@@ -25,6 +25,9 @@
     <?php endforeach; ?>
 </div>
 
+<?php if (!empty($batchMode)): ?>
+<?php include __DIR__ . '/_batch_list.php'; ?>
+<?php else: ?>
 <div class="card"><div class="table-wrap"><table>
     <thead><tr><th><?= t('th_order_no') ?></th><th><?= t('th_customer') ?></th><th><?= t('th_submitter') ?></th><th><?= t('th_payment') ?></th><th><?= t('th_status') ?></th><th class="right"><?= t('th_amount') ?></th></tr></thead>
     <tbody>
@@ -41,4 +44,5 @@
     <?php endforeach; ?>
     </tbody>
 </table></div></div>
+<?php endif; ?>
 <?= pager('orders.index', ['status' => $statusFilter, 'q' => $q], $pg) ?>

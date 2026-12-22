@@ -57,6 +57,8 @@ require_once __DIR__ . '/BossAlerts.php';
 require __DIR__ . '/SalesHistory.php';
 require __DIR__ . '/CoNumbers.php';
 require __DIR__ . '/OrderParse.php';
+require_once __DIR__ . '/FontSize.php';
+require_once __DIR__ . '/ApprovalQueue.php';
 require __DIR__ . '/Database.php';
 require __DIR__ . '/Csrf.php';
 require __DIR__ . '/Auth.php';

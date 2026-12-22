@@ -609,3 +609,42 @@ th.center, td.center { text-align: center; }
 .desk-paid summary { cursor: pointer; list-style: none; }
 .desk-inv .card-header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .desk-payments { margin-top: 8px; }
+
+/* ─ UI-01 字号可调 / Ukuran huruf ─
+   Every size above is in px, so a bigger base font alone would move nothing.
+   A bigger size puts .fs-lg / .fs-xl on <html> (标准 = no class: the page as before)
+   and zooms the three screen regions, so text, tables, buttons and forms grow
+   together. The regions are zoomed rather than <html> so the 100vh shell keeps
+   its exact height. Screen only: printing — and the separate invoice / DO / CO
+   print pages — are untouched. */
+.fs-toggle { margin-top: 12px; }
+.fs-label { display: block; font-size: 10px; color: var(--text3); margin-bottom: 4px; }
+.fs-seg { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+.fs-btn { flex: 1; border: 0; background: none; border-radius: 6px; padding: 4px 0; font: inherit; font-size: 11px; font-weight: 600; color: var(--text3); cursor: pointer; }
+.fs-btn:hover { color: var(--text); }
+.fs-btn.active { background: var(--accent); color: #fff; }
+@media screen {
+  html.fs-lg .sidebar, html.fs-lg .topbar, html.fs-lg .content { zoom: 1.142857; }   /* 14px → 16px */
+  html.fs-xl .sidebar, html.fs-xl .topbar, html.fs-xl .content { zoom: 1.285714; }   /* 14px → 18px */
+}
+@media screen and (min-width: 769px) {
+  /* a bigger font narrows the search bars: keep button labels (搜索) on one line, the selects give way */
+  html.fs-lg .btn, html.fs-xl .btn { white-space: nowrap; }
+}
+@media screen and (max-width: 768px) {
+  /* the order form's product picker is sized off the viewport: keep it on screen */
+  html.fs-lg .combo-list { min-width: min(calc(82vw / 1.142857), 400px); }
+  html.fs-xl .combo-list { min-width: min(calc(82vw / 1.285714), 400px); }
+}
+
+/* ─ UI-01 连续审批 / Persetujuan beruntun ─ */
+.aq-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.aq-nav .aq-pos { font-weight: 600; margin-right: auto; }
+.aq-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.aq-bar .aq-count { color: var(--text2); font-size: 13px; }
+.aq-check { width: 34px; text-align: center; }
+.aq-check input { width: 16px; height: 16px; cursor: pointer; vertical-align: middle; }
+.aq-table td.nw { white-space: nowrap; }
+.aq-sum { display: flex; gap: 18px; flex-wrap: wrap; margin: 4px 0 12px; font-size: 14px; }
+.aq-ok { color: var(--success); font-weight: 600; }
+.aq-fail { color: var(--danger); font-weight: 600; }

@@ -15,7 +15,8 @@ declare(strict_types=1);
  *
  * With <json-post> the request is a POST carrying a valid CSRF token. Flash
  * messages are appended to the output as <!--FLASH:[...]--> so tests can see
- * the outcome of an action that ends in redirect().
+ * the outcome of an action that ends in redirect(); UI-01 batch-approval results
+ * kept in the session likewise as <!--AQ:{...}-->.
  */
 
 if (PHP_SAPI !== 'cli' || $argc < 6) {
@@ -27,7 +28,7 @@ require __DIR__ . '/../../app/helpers.php';
 require __DIR__ . '/../../app/domain.php';
 require __DIR__ . '/../../app/Database.php';
 require __DIR__ . '/../../app/Csrf.php';
-foreach (['Notify', 'Claude', 'AiTask', 'Bank', 'Faktur', 'Ai', 'Dashboard', 'Export', 'Word', 'Docx', 'Enrich', 'CustomerData', 'Insights', 'Hr', 'HrContract', 'HrBpjs', 'Visits', 'WaChat', 'VisitImport', 'SalesReview', 'CustomerMerge', 'SalesHistory', 'CoNumbers', 'OrderParse', 'OrderFiles', 'Desk', 'DeskSales', 'BossAlerts'] as $cls) {
+foreach (['Notify', 'Claude', 'AiTask', 'Bank', 'Faktur', 'Ai', 'Dashboard', 'Export', 'Word', 'Docx', 'Enrich', 'CustomerData', 'Insights', 'Hr', 'HrContract', 'HrBpjs', 'Visits', 'WaChat', 'VisitImport', 'SalesReview', 'CustomerMerge', 'SalesHistory', 'CoNumbers', 'OrderParse', 'OrderFiles', 'Desk', 'DeskSales', 'BossAlerts', 'FontSize', 'ApprovalQueue'] as $cls) {
     if (is_file(__DIR__ . "/../../app/{$cls}.php")) {
         require_once __DIR__ . "/../../app/{$cls}.php";
     }
@@ -82,6 +83,9 @@ if (getenv('TEST_FILES') !== false) {
 }
 register_shutdown_function(function (): void {
     echo "\n<!--FLASH:" . json_encode($_SESSION['flash'] ?? [], JSON_UNESCAPED_UNICODE) . "-->";
+    if (isset($_SESSION['aq_result'])) {   // UI-01 batch approval results, kept for the result page
+        echo "\n<!--AQ:" . json_encode($_SESSION['aq_result'], JSON_UNESCAPED_UNICODE) . "-->";
+    }
 });
 $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
 

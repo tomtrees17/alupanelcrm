@@ -24,6 +24,7 @@ $stateOf = function (string $key) use ($status, $activeMap, $req) {
 };
 $canAct = request_can_act($auth, $req) && in_array($status, ['pending_hr', 'pending_mgr', 'pending_fin'], true);
 ?>
+<?php if (!empty($queueNav)) { $nav = $queueNav; include __DIR__ . '/../queue/_nav.php'; } ?>
 <div class="page-head">
     <h1><?= e($req['req_no']) ?> <span class="order-status-badge <?= request_status_class($status) ?>"><?= e(request_status_label($status)) ?></span></h1>
     <div class="head-actions">

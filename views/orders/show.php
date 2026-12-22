@@ -33,6 +33,7 @@ $stateOf = function (string $key) use ($status, $activeMap, $rejStage, $order) {
 };
 $canAct = $auth->isAdmin() || in_array($auth->user()['role'] ?? '', order_action_roles($status), true);
 ?>
+<?php if (!empty($queueNav)) { $nav = $queueNav; include __DIR__ . '/../queue/_nav.php'; } ?>
 <div class="page-head">
     <h1><?= t('order') ?> <?= e($order['order_no']) ?> <span class="order-status-badge <?= order_status_class($status) ?>"><?= e(order_status_label($status)) ?></span></h1>
     <div class="head-actions">
